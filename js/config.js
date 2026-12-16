@@ -17,15 +17,25 @@ window.OFFICE_CONFIG = {
   pose: {
     x: 1408, y: 836, w: 532, h: 306,
     images: {
-      writingA: "assets/art/ambrose-writing-a.webp",
-      writingB: "assets/art/ambrose-writing-b.webp",
-      blink:    "assets/art/ambrose-blink.webp",
-      lookup:   "assets/art/ambrose-lookup.webp",
-      nod:      "assets/art/ambrose-nod.webp",
-      shoo:     "assets/art/ambrose-shoo.webp",
-      tea:      "assets/art/ambrose-tea.webp"
+      w01: "assets/art/ambrose-w01.webp",
+      w02: "assets/art/ambrose-w02.webp",
+      w03: "assets/art/ambrose-w03.webp",
+      w04: "assets/art/ambrose-w04.webp",
+      w05: "assets/art/ambrose-w05.webp",
+      w06: "assets/art/ambrose-w06.webp",
+      w07: "assets/art/ambrose-w07.webp",
+      w08: "assets/art/ambrose-w08.webp",
+      lookup:    "assets/art/ambrose-lookup.webp",
+      nod:       "assets/art/ambrose-nod.webp",
+      shooStart: "assets/art/ambrose-shoo-start.webp",
+      shoo:      "assets/art/ambrose-shoo.webp",
+      teaLift:   "assets/art/ambrose-tea-lift.webp",
+      tea:       "assets/art/ambrose-tea.webp"
     }
   },
+
+  // Closed eyes, laid over whatever writing frame is showing (blinks).
+  eyes: { src: "assets/art/ambrose-eyes-closed.webp", x: 1719, y: 971, w: 106, h: 37 },
 
   // Small living details placed in the room.
   lamp:  { x: 2029, y: 924 },   // glow under the brass lamp
@@ -40,13 +50,21 @@ window.OFFICE_CONFIG = {
   },
 
   // Ambrose's timing.
-  writeFrameMs: [3000, 7000],   // random time between writing frames
-  writeFadeMs: 900,             // slow dissolve between writing frames
-  poseFadeMs: 260,              // dissolve for look up, nod, shoo, tea
+  writing: {
+    cycle: ["w01", "w02", "w03", "w04", "w05", "w06", "w07", "w08"],
+    frameMs: 143,                 // about 7 frames a second
+    thinkChance: 0.2,             // sometimes pauses with the pen lifted (w04)
+    thinkMs: [700, 1800],
+    lineEndChance: 0.35,          // sometimes pauses before the next line
+    lineEndMs: [300, 1100]
+  },
   blinkEveryMs: [2600, 6200],   // random time between blinks
-  blinkMs: 130,
+  blinkMs: 140,
   teaAfterIdleMs: 24000,        // sips tea if nobody has tapped for this long
-  teaMs: 3200,
+  teaMs: 2600,
+  teaLiftMs: 450,
+  shooStartMs: 260,
+  poseFadeMs: 260,              // dissolve for look up, nod, shoo, tea
   lookUpMs: 1200,               // minimum time he looks up after a choice
   typeMsPerChar: 55,
   shooMs: 1700,

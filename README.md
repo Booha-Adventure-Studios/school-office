@@ -23,7 +23,9 @@ Open `index.html` directly in a browser to test. No server or build step is need
 | File | What it is |
 | --- | --- |
 | `assets/art/room.webp` | The whole room (3500 x 1970) with Ambrose writing at his desk. The camera pushes from the doorway into this |
-| `assets/art/ambrose-*.webp` | Small crops of Ambrose (writing A and B, blink, look up, nod, shoo, tea), placed exactly over him in the room |
+| `assets/art/ambrose-w01` to `w08.webp` | Writing cycle: the pen travels across a line, lifts, and returns (about 7 frames a second) |
+| `assets/art/ambrose-*.webp` | Look up, nod, shoo start, shoo, tea lift, tea, all placed exactly over him in the room |
+| `assets/art/ambrose-eyes-closed.webp` | Closed eyes laid over any writing frame for blinks |
 
 The poses are cut from full frames that match pixel for pixel outside Ambrose, so only the area around him changes. The crop sits at x 1408, y 836 (532 x 306) in the room image. If new poses are made the same way (editing the same master frame), cut them at the same rectangle.
 

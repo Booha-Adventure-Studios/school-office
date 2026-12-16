@@ -12,6 +12,7 @@
     poseA: $("poseA"),
     poseB: $("poseB"),
     lampGlow: $("lampGlow"),
+    eyes: $("eyes"),
     steam: $("steam"),
     dust: $("dust"),
     line: $("line"),
@@ -47,6 +48,9 @@
       left: cfg.pose.x + "px", top: cfg.pose.y + "px",
       width: cfg.pose.w + "px", height: cfg.pose.h + "px"
     });
+    const e = cfg.eyes;
+    el.eyes.src = e.src;
+    Object.assign(el.eyes.style, { left: e.x + "px", top: e.y + "px", width: e.w + "px", height: e.h + "px" });
     Object.assign(el.lampGlow.style, { left: cfg.lamp.x + "px", top: cfg.lamp.y + "px" });
     Object.assign(el.steam.style, { left: cfg.steam.x + "px", top: cfg.steam.y + "px" });
     Object.values(cfg.pose.images).forEach((src) => { const i = new Image(); i.src = src; });
@@ -124,7 +128,7 @@
   let writeTimer = null;
   let blinkTimer = null;
   let teaTimer = null;
-  let writingFrame = "writingA";
+  let frameIdx = 0;
 
   let showToken = 0;
 
@@ -144,6 +148,11 @@
 
     const go = () => {
       if (token !== showToken) return;
+      if (!fadeMs) {                        // writing frames: a clean cut
+        incoming.style.opacity = "1";
+        outgoing.style.opacity = "0";
+        return;
+      }
       void incoming.offsetWidth;            // start the fade from 0
       incoming.style.transition = `opacity ${fadeMs}ms ease-in-out`;
       incoming.style.opacity = "1";
@@ -161,27 +170,30 @@
     clearTimeout(writeTimer);
     clearTimeout(blinkTimer);
     clearTimeout(teaTimer);
+    el.eyes.classList.remove("on");
   }
 
-  function scheduleWriting() {
-    writeTimer = setTimeout(() => {
-      if (mood !== "working") return;
-      writingFrame = writingFrame === "writingA" ? "writingB" : "writingA";
-      show(writingFrame, cfg.writeFadeMs);
-      scheduleWriting();
-    }, rand(cfg.writeFrameMs));
+  // Pen moves across the line, lifts, comes back, with small human pauses
+  function writeStep() {
+    if (mood !== "working") return;
+    const w = cfg.writing;
+    show(w.cycle[frameIdx], 0);
+    let hold = w.frameMs;
+    const name = w.cycle[frameIdx];
+    if (name === "w04" && Math.random() < w.thinkChance) hold = rand(w.thinkMs);
+    if (frameIdx === w.cycle.length - 1 && Math.random() < w.lineEndChance) hold = rand(w.lineEndMs);
+    frameIdx = (frameIdx + 1) % w.cycle.length;
+    writeTimer = setTimeout(writeStep, hold);
   }
 
+  // Closed eyes laid over the current frame, so blinks never move the paw
   function scheduleBlink() {
     blinkTimer = setTimeout(async () => {
       if (mood !== "working") return;
-      // Blink only from the matching writing pose, so his head never jumps
-      if (writingFrame !== "writingA") { scheduleBlink(); return; }
-      show("blink", 60);
+      el.eyes.classList.add("on");
       await wait(cfg.blinkMs);
-      if (mood !== "working") return;
-      show("writingA", 60);
-      scheduleBlink();
+      el.eyes.classList.remove("on");
+      if (mood === "working") scheduleBlink();
     }, rand(cfg.blinkEveryMs));
   }
 
@@ -191,24 +203,37 @@
       mood = "tea";
       clearTimeout(writeTimer);
       clearTimeout(blinkTimer);
-      show("tea", cfg.poseFadeMs * 2);
+      el.eyes.classList.remove("on");
+      show("teaLift", cfg.poseFadeMs);
+      await wait(cfg.teaLiftMs);
+      if (mood !== "tea") return;
+      show("tea", cfg.poseFadeMs);
       await wait(cfg.teaMs);
+      if (mood !== "tea") return;
+      show("teaLift", cfg.poseFadeMs);
+      await wait(cfg.teaLiftMs);
       if (mood === "tea") setMood("working");
     }, cfg.teaAfterIdleMs);
   }
 
-  function setMood(next) {
+  async function setMood(next) {
+    const from = mood;
     stopTimers();
     mood = next;
     if (next === "working") {
-      show(writingFrame, cfg.poseFadeMs);
-      if (!reducedMotion) {
-        scheduleWriting();
-        scheduleBlink();
-        scheduleTea();
-      }
+      frameIdx = 0;
+      const fade = from === "working" ? 0 : cfg.poseFadeMs;
+      show(cfg.writing.cycle[0], fade);
+      if (reducedMotion) return;
+      writeTimer = setTimeout(writeStep, fade + 120);
+      scheduleBlink();
+      scheduleTea();
+    } else if (next === "shoo") {
+      show("shooStart", cfg.poseFadeMs);
+      await wait(cfg.shooStartMs);
+      if (mood === "shoo") show("shoo", cfg.poseFadeMs);
     } else {
-      show(next, cfg.poseFadeMs);   // lookup, nod, shoo
+      show(next, cfg.poseFadeMs);   // lookup, nod
     }
   }
 
