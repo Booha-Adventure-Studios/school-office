@@ -1,7 +1,7 @@
 /* School Office conversation.
    Each scene:
      mood:    "working" (stays at his papers), "lookup" or "nod" (glances up, then back down), "shoo" (ends the visit)
-     line:    { ja, en }  what is said or described
+     line:    { ja, en }  what Ambrose says (optional; leave out for silence)
      choices: [{ ja, en, next, leave }]  leave: true styles it as the way out
      end:     true closes the room after the line
 */
@@ -12,10 +12,6 @@ window.OFFICE_SCENES = {
   scenes: {
     arrive: {
       mood: "working",
-      line: {
-        ja: "アンブローズは、書類から目を離さずにペンを走らせている。",
-        en: "Ambrose keeps writing, eyes on his papers."
-      },
       choices: [
         { ja: "欠席", en: "Absence", next: "absence" },
         { ja: "振替", en: "Reschedule", next: "reschedule" },

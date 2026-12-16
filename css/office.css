@@ -58,14 +58,11 @@ html, body {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 220ms ease;
   user-select: none;
   pointer-events: none;
 }
-#pose img.on { opacity: 1; }
-#pose.quick img { transition-duration: 50ms; }
 
-/* Lamp: a soft glow that breathes and flickers now and then */
+/* Lamp: a soft glow that slowly breathes */
 #lampGlow {
   position: absolute;
   width: 640px;
@@ -75,13 +72,11 @@ html, body {
               rgba(255, 210, 130, .26), rgba(255, 190, 110, .08) 55%, transparent 100%);
   mix-blend-mode: screen;
   pointer-events: none;
-  animation: flicker 9s infinite;
+  animation: breathe 12s ease-in-out infinite;
 }
-@keyframes flicker {
-  0%, 30%, 33%, 70%, 71.5%, 100% { opacity: 1; }
-  31.5% { opacity: .6; }
-  70.7% { opacity: .75; }
-  50% { opacity: .9; }
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .82; }
 }
 
 /* Teacup steam */

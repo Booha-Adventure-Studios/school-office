@@ -40,7 +40,9 @@ window.OFFICE_CONFIG = {
   },
 
   // Ambrose's timing.
-  writeFrameMs: [700, 1500],    // random time between writing frames
+  writeFrameMs: [3000, 7000],   // random time between writing frames
+  writeFadeMs: 900,             // slow dissolve between writing frames
+  poseFadeMs: 260,              // dissolve for look up, nod, shoo, tea
   blinkEveryMs: [2600, 6200],   // random time between blinks
   blinkMs: 130,
   teaAfterIdleMs: 24000,        // sips tea if nobody has tapped for this long

@@ -126,15 +126,35 @@
   let teaTimer = null;
   let writingFrame = "writingA";
 
-  function show(name, quick) {
+  let showToken = 0;
+
+  // The new pose fades in on top while the old one stays fully visible underneath.
+  // (Fading both at once lets the room show through and the area flickers.)
+  function show(name, fadeMs) {
     const src = cfg.pose.images[name];
     if (!src || front.getAttribute("src") === src) return;
-    el.pose.classList.toggle("quick", !!quick);
-    back.src = src;
-    back.classList.add("on");
-    front.classList.remove("on");
-    [front, back] = [back, front];
+    const token = ++showToken;
+    const incoming = back, outgoing = front;
+    incoming.style.transition = "none";
+    incoming.style.opacity = "0";
+    incoming.style.zIndex = "2";
+    outgoing.style.zIndex = "1";
+    incoming.src = src;
     el.steam.classList.toggle("off", name === "tea");
+
+    const go = () => {
+      if (token !== showToken) return;
+      void incoming.offsetWidth;            // start the fade from 0
+      incoming.style.transition = `opacity ${fadeMs}ms ease-in-out`;
+      incoming.style.opacity = "1";
+      setTimeout(() => {
+        if (token !== showToken) return;
+        outgoing.style.transition = "none";
+        outgoing.style.opacity = "0";
+      }, fadeMs + 30);
+    };
+    (incoming.decode ? incoming.decode() : Promise.resolve()).then(go, go);
+    front = incoming; back = outgoing;
   }
 
   function stopTimers() {
@@ -147,7 +167,7 @@
     writeTimer = setTimeout(() => {
       if (mood !== "working") return;
       writingFrame = writingFrame === "writingA" ? "writingB" : "writingA";
-      show(writingFrame);
+      show(writingFrame, cfg.writeFadeMs);
       scheduleWriting();
     }, rand(cfg.writeFrameMs));
   }
@@ -155,11 +175,12 @@
   function scheduleBlink() {
     blinkTimer = setTimeout(async () => {
       if (mood !== "working") return;
-      show("blink", true);
+      // Blink only from the matching writing pose, so his head never jumps
+      if (writingFrame !== "writingA") { scheduleBlink(); return; }
+      show("blink", 60);
       await wait(cfg.blinkMs);
       if (mood !== "working") return;
-      writingFrame = "writingA";   // the blink is drawn from the first writing pose
-      show(writingFrame, true);
+      show("writingA", 60);
       scheduleBlink();
     }, rand(cfg.blinkEveryMs));
   }
@@ -170,7 +191,7 @@
       mood = "tea";
       clearTimeout(writeTimer);
       clearTimeout(blinkTimer);
-      show("tea");
+      show("tea", cfg.poseFadeMs * 2);
       await wait(cfg.teaMs);
       if (mood === "tea") setMood("working");
     }, cfg.teaAfterIdleMs);
@@ -180,14 +201,14 @@
     stopTimers();
     mood = next;
     if (next === "working") {
-      show(writingFrame);
+      show(writingFrame, cfg.poseFadeMs);
       if (!reducedMotion) {
         scheduleWriting();
         scheduleBlink();
         scheduleTea();
       }
     } else {
-      show(next);   // lookup, nod, shoo
+      show(next, cfg.poseFadeMs);   // lookup, nod, shoo
     }
   }
 
@@ -197,6 +218,7 @@
   el.line.addEventListener("click", () => { skipTyping = true; });
 
   async function sayLine(line) {
+    if (!line) { el.line.hidden = true; return; }
     el.line.hidden = false;
     el.lineJa.textContent = "";
     el.lineEn.textContent = line.en || "";
