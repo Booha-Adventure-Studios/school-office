@@ -1,0 +1,39 @@
+# school-office
+
+ブライアン英会話教室のオンライン受付「スクール受付」。
+
+A cinematic reception room for current families. The "for current students" button on the school homepage opens this page: a dark library office, a slow camera push toward the receptionist at his desk, then tap-only choices. He looks up when spoken to, goes back to his papers, and shoos the visitor out at the end.
+
+This version is front end only. Requests are not saved yet; the backend, security and emails come later.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `index.html` | The stage: room, Ambrose, lamp, steam, words, choices |
+| `css/office.css` | Look, camera zoom, lamp flicker, portrait layout |
+| `js/config.js` | Art paths, camera focus, timing, home link |
+| `js/scenes.js` | Every line and choice, in Japanese and English |
+| `js/office.js` | The engine: camera, Ambrose's poses and blinks, typing, choices, leaving |
+
+Open `index.html` directly in a browser to test. No server or build step is needed.
+
+## Art
+
+| File | What it is |
+| --- | --- |
+| `assets/art/room.webp` | The whole room (3500 x 1970) with Ambrose writing at his desk. The camera pushes from the doorway into this |
+| `assets/art/ambrose-*.webp` | Small crops of Ambrose (writing A and B, blink, look up, nod, shoo, tea), placed exactly over him in the room |
+
+The poses are cut from full frames that match pixel for pixel outside Ambrose, so only the area around him changes. The crop sits at x 1408, y 836 (532 x 306) in the room image. If new poses are made the same way (editing the same master frame), cut them at the same rectangle.
+
+Positions for the camera end point, Ambrose's face, the lamp glow and the teacup steam are all in `js/config.js`, in room-image pixels.
+
+## Changing the conversation
+
+Edit `js/scenes.js`. Each scene has a `mood` (`working`, `lookup` or `shoo`), a `line` in Japanese and English, and `choices` that point to the next scene.
+
+## Rules
+
+- No student records, PINs, parent details, request history or keys ever go in this repository.
+- Browser storage keys start with `office_` so they never mix with other sites on the same GitHub Pages address.

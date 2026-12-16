@@ -1,0 +1,280 @@
+/* School Office: cinematic reception room */
+
+:root {
+  --ink: #efe6d6;
+  --ink-dim: #b7a98f;
+  --glow: #f2c97a;
+  --night: #0b0907;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--night);
+  color: var(--ink);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- The world (moved by the camera in office.js) ---------- */
+
+#world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#room {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+#pose {
+  position: absolute;
+}
+#pose img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  user-select: none;
+  pointer-events: none;
+}
+#pose img.on { opacity: 1; }
+#pose.quick img { transition-duration: 50ms; }
+
+/* Lamp: a soft glow that breathes and flickers now and then */
+#lampGlow {
+  position: absolute;
+  width: 640px;
+  height: 520px;
+  margin: -260px 0 0 -320px;
+  background: radial-gradient(closest-side at 50% 50%,
+              rgba(255, 210, 130, .26), rgba(255, 190, 110, .08) 55%, transparent 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: flicker 9s infinite;
+}
+@keyframes flicker {
+  0%, 30%, 33%, 70%, 71.5%, 100% { opacity: 1; }
+  31.5% { opacity: .6; }
+  70.7% { opacity: .75; }
+  50% { opacity: .9; }
+}
+
+/* Teacup steam */
+#steam {
+  position: absolute;
+  width: 60px;
+  height: 120px;
+  margin: -120px 0 0 -30px;
+  pointer-events: none;
+  transition: opacity 600ms ease;
+}
+#steam.off { opacity: 0; }
+#steam i {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 14px;
+  height: 46px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: rgba(255, 244, 225, .16);
+  filter: blur(6px);
+  opacity: 0;
+  animation: rise 4.2s ease-in infinite;
+}
+#steam i:nth-child(2) { animation-delay: 1.4s; left: 40%; }
+#steam i:nth-child(3) { animation-delay: 2.8s; left: 60%; }
+@keyframes rise {
+  0%   { transform: translateY(0) scale(.6, .8); opacity: 0; }
+  20%  { opacity: .9; }
+  100% { transform: translate(8px, -80px) scale(1.4, 1.6); opacity: 0; }
+}
+
+/* ---------- Atmosphere ---------- */
+
+#dust { pointer-events: none; opacity: .6; }
+
+#vignette {
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(0,0,0,.72) 100%),
+    linear-gradient(180deg, transparent 55%, rgba(0,0,0,.55) 100%);
+}
+
+/* ---------- Words and choices ---------- */
+
+#ui {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 6vw calc(env(safe-area-inset-bottom) + 5vh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.4vh;
+  pointer-events: none;
+}
+
+#line {
+  max-width: 34em;
+  text-align: center;
+  text-shadow: 0 2px 12px #000, 0 0 3px #000;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#lineJa {
+  margin: 0;
+  font-size: clamp(17px, 2.3vw, 24px);
+  line-height: 1.7;
+  letter-spacing: .04em;
+  min-height: 1.7em;
+}
+#lineEn {
+  margin: .35em 0 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: clamp(13px, 1.5vw, 16px);
+  color: var(--ink-dim);
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+#lineEn.on { opacity: 1; }
+
+#choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 14px;
+  max-width: 46em;
+  pointer-events: auto;
+}
+
+.choice {
+  appearance: none;
+  border: 1px solid rgba(242, 201, 122, .35);
+  background: rgba(12, 9, 6, .6);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(15px, 1.9vw, 18px);
+  padding: .7em 1.3em .6em;
+  border-radius: 2px;
+  cursor: pointer;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 500ms ease, transform 500ms ease,
+              box-shadow 300ms ease, border-color 300ms ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+.choice.show { opacity: 1; transform: none; }
+.choice:hover,
+.choice:focus-visible {
+  outline: none;
+  border-color: var(--glow);
+  box-shadow: 0 0 18px rgba(242, 201, 122, .35);
+}
+.choice small {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: .72em;
+  color: var(--ink-dim);
+  margin-top: .2em;
+}
+.choice.leave {
+  border-color: rgba(239, 230, 214, .18);
+  color: var(--ink-dim);
+}
+
+/* ---------- Sound toggle ---------- */
+
+#sound {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(239,230,214,.25);
+  background: rgba(0,0,0,.35);
+  cursor: pointer;
+  display: none;
+}
+#sound.show { display: block; opacity: .8; }
+#sound .icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border-radius: 50%;
+  border: 2px solid var(--ink-dim);
+}
+#sound[aria-pressed="true"] .icon {
+  background: var(--glow);
+  border-color: var(--glow);
+  box-shadow: 0 0 10px var(--glow);
+}
+
+/* ---------- Curtain ---------- */
+
+#curtain {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity 2200ms ease;
+}
+#curtain.open { opacity: 0; }
+#curtain.close { opacity: 1; transition-duration: 1400ms; }
+
+/* ---------- Phones held upright ---------- */
+
+@media (orientation: portrait) {
+  #ui { padding-bottom: calc(env(safe-area-inset-bottom) + 4vh); }
+  #choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: min(100%, 22em);
+  }
+  .choice { padding: .55em .8em .5em; }
+  .choice.leave { grid-column: 1 / -1; }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  #lampGlow, #steam i { animation: none; }
+  #steam { display: none; }
+  #dust { display: none; }
+}

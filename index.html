@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0b0907">
+  <title>スクール受付 | ブライアン英会話教室</title>
+  <link rel="preload" as="image" href="assets/art/room.webp">
+  <link rel="stylesheet" href="css/office.css">
+</head>
+<body>
+  <main id="stage" aria-live="polite">
+    <!-- The world: the whole room at full size. The camera moves it. -->
+    <div id="world">
+      <img id="room" src="assets/art/room.webp" alt="" draggable="false">
+      <div id="pose">
+        <img id="poseA" alt="" draggable="false">
+        <img id="poseB" alt="" draggable="false">
+      </div>
+      <div id="steam"><i></i><i></i><i></i></div>
+      <div id="lampGlow"></div>
+    </div>
+
+    <!-- Atmosphere stays steady on screen -->
+    <canvas id="dust" class="layer"></canvas>
+    <div id="vignette" class="layer"></div>
+
+    <!-- Words and choices -->
+    <section id="ui">
+      <div id="line" hidden>
+        <p id="lineJa" lang="ja"></p>
+        <p id="lineEn" lang="en"></p>
+      </div>
+      <div id="choices" role="group"></div>
+    </section>
+
+    <button id="sound" type="button" aria-pressed="false" aria-label="サウンド Sound">
+      <span class="icon"></span>
+    </button>
+
+    <div id="curtain"></div>
+  </main>
+
+  <audio id="ambience" loop preload="none"></audio>
+
+  <script src="js/config.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/office.js"></script>
+</body>
+</html>
