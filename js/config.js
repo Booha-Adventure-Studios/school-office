@@ -4,6 +4,10 @@ window.OFFICE_CONFIG = {
   // Where the page goes after Ambrose shoos the visitor away.
   homeUrl: "https://www.bryanharper.tokyo/",
 
+  // Wix HTTP functions for the absence desk (officeIdentify, officeAbsence).
+  officeApi: "https://www.bryanharper.tokyo/_functions",
+  officeApiTimeoutMs: 15000,
+
   // The whole room, including Ambrose writing at his desk.
   world: { src: "assets/art/room.webp", width: 3500, height: 1970 },
 

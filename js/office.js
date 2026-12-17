@@ -293,14 +293,17 @@
     if (busy) return;
     waitingForTap = false;
     startAmbience();
-    playScene(choice.next);
+    if (choice.action) choice.action();
+    else playScene(choice.next);
   }
 
   /* ---------- Scenes ---------- */
 
+  // id is a scene name from scenes.js, or a scene built here (absence desk).
   async function playScene(id) {
-    const scene = data.scenes[id];
+    const scene = typeof id === "string" ? data.scenes[id] : id;
     if (!scene) return;
+    if (id === "menu" || id === "goodbye") clearVisit();
     busy = true;
     el.choices.innerHTML = "";
 
@@ -325,8 +328,214 @@
     }
 
     busy = false;
+    if (scene.input === "pin") showPinForm();
     if (scene.choices) await showChoices(scene.choices);
     if (scene.end) leave();
+  }
+
+  /* ---------- Absence desk ----------
+     The PIN lives only in this variable while the visitor is at the desk.
+     It is never saved, and it is cleared on the way back to the menu. */
+
+  const T = window.OFFICE_TEXT;
+  let visit = {};
+
+  function clearVisit() { visit = {}; }
+
+  // Fills {name}, {date}, {receipt} into a { ja, en } line.
+  function fill(line, vars) {
+    const f = (t) => String(t || "").replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
+    return { ja: f(line.ja), en: f(line.en) };
+  }
+
+  function join(...lines) {
+    const parts = lines.filter(Boolean);
+    return { ja: parts.map((l) => l.ja).join(""), en: parts.map((l) => l.en).join(" ") };
+  }
+
+  function newRequestId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function api(name, body) {
+    if (!cfg.officeApi) throw new Error("No office API");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), cfg.officeApiTimeoutMs || 15000);
+    try {
+      const res = await fetch(`${cfg.officeApi}/${name}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const backToMenu = { ja: T.back.ja, en: T.back.en, next: "menu", leave: true };
+
+  function sorryScene(line, extra) {
+    return { mood: "lookup", line, choices: (extra || []).concat([backToMenu]) };
+  }
+
+  // Ambrose writes while the office checks his book.
+  async function working(line) {
+    busy = true;
+    el.choices.innerHTML = "";
+    if (mood !== "working") setMood("working");
+    await sayLine(line);
+  }
+
+  function showPinForm() {
+    el.choices.innerHTML = "";
+    const form = document.createElement("form");
+    form.className = "pinForm";
+    form.autocomplete = "off";
+    form.innerHTML =
+      `<label class="pinField"><span lang="ja"></span>` +
+      `<input type="text" name="pin" maxlength="32" autocomplete="off" autocapitalize="characters"` +
+      ` autocorrect="off" spellcheck="false" enterkeyhint="go" required></label>` +
+      `<button type="submit" class="choice"><span lang="ja"></span><small lang="en"></small></button>` +
+      `<button type="button" class="choice leave"><span lang="ja"></span><small lang="en"></small></button>`;
+    form.querySelector(".pinField span").textContent = T.pinLabel.ja;
+    const input = form.querySelector("input");
+    input.setAttribute("aria-label", "PIN");
+    const [next, back] = form.querySelectorAll("button");
+    next.querySelector("span").textContent = T.pinNext.ja;
+    next.querySelector("small").textContent = T.pinNext.en;
+    back.querySelector("span").textContent = T.back.ja;
+    back.querySelector("small").textContent = T.back.en;
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const pin = input.value.trim();
+      if (!pin) { input.focus(); return; }
+      if (busy) return;
+      input.blur();
+      visit.pin = pin;
+      identify();
+    });
+    back.addEventListener("click", () => choose(backToMenu), { once: true });
+
+    el.choices.appendChild(form);
+    requestAnimationFrame(() => {
+      form.querySelectorAll(".choice, .pinField").forEach((b) => b.classList.add("show"));
+      input.focus({ preventScroll: true });
+    });
+    waitingForTap = true;
+  }
+
+  async function identify() {
+    await working(T.checking);
+    let res;
+    try {
+      res = await api("officeIdentify", { pin: visit.pin });
+    } catch (e) {
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+
+    if (!res || !res.ok) {
+      const reason = res && res.reason;
+      if (reason === "BAD_PIN") {
+        visit.pin = "";
+        return playScene({ mood: "lookup", line: T.badPin, input: "pin" });
+      }
+      clearVisit();
+      if (reason === "RATE_LIMITED") return playScene(sorryScene(T.slowDown));
+      if (reason === "PIN_SHARED") return playScene(sorryScene(T.pinShared));
+      return playScene(sorryScene(T.offline));
+    }
+
+    visit.firstName = res.firstName || "";
+    visit.lessons = Array.isArray(res.lessons) ? res.lessons : [];
+    if (!visit.lessons.length) {
+      const name = visit.firstName;
+      clearVisit();
+      return playScene(sorryScene(fill(T.noLessons, { name })));
+    }
+    playScene(lessonScene(0));
+  }
+
+  // Real lesson dates, three at a time.
+  function lessonScene(offset) {
+    const shown = visit.lessons.slice(offset, offset + 3);
+    const choices = shown.map((l) => ({
+      ja: (l.when === "today" ? T.today.ja + "　" : "") + l.label,
+      en: l.start,
+      action: () => pickLesson(l)
+    }));
+    if (visit.lessons.length > offset + 3) {
+      choices.push({ ja: T.more.ja, en: T.more.en, action: () => playScene(lessonScene(offset + 3)) });
+    }
+    choices.push(backToMenu);
+    return {
+      mood: offset === 0 ? "lookup" : "working",
+      line: offset === 0 ? fill(T.whichLesson, { name: visit.firstName }) : T.laterLessons,
+      choices
+    };
+  }
+
+  function pickLesson(lesson) {
+    visit.lesson = lesson;
+    visit.requestId = newRequestId();   // one request per chosen lesson; retries reuse it
+    playScene({
+      mood: "lookup",
+      line: fill(T.whichReason, { date: lesson.label }),
+      choices: T.reasons.map((r) => ({ ja: r.ja, en: r.en, action: () => submitAbsence(r.key) }))
+        .concat([{ ja: T.back.ja, en: T.back.en, leave: true, action: () => playScene(lessonScene(0)) }])
+    });
+  }
+
+  async function submitAbsence(reasonKey) {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeAbsence", {
+        pin: visit.pin,
+        requestId: visit.requestId,
+        lessonDate: visit.lesson.date,
+        reason: reasonKey
+      });
+    } catch (e) {
+      // Same requestId on retry, so a lost reply can't make two records.
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitAbsence(reasonKey) }
+      ]));
+    }
+
+    if (!res || !res.ok) {
+      const reason = res && res.reason;
+      clearVisit();
+      if (reason === "RATE_LIMITED") return playScene(sorryScene(T.slowDown));
+      if (reason === "INVALID_DATE" || reason === "BAD_PIN") return playScene(sorryScene(T.dateGone));
+      return playScene(sorryScene(T.offline));
+    }
+
+    const receipt = res.receiptNo || "";
+    const line = res.alreadyNoted
+      ? fill(T.alreadyNoted, { receipt })
+      : join(
+          fill(T.noted, { receipt }),
+          res.late ? T.late : null,
+          res.parentEmailed ? T.emailed : null,
+          T.takeCare
+        );
+    clearVisit();
+    playScene({
+      mood: "nod",
+      line,
+      choices: [
+        { ja: T.somethingElse.ja, en: T.somethingElse.en, next: "menu" },
+        { ja: T.thanks.ja, en: T.thanks.en, next: "goodbye", leave: true }
+      ]
+    });
   }
 
   /* ---------- Leaving ---------- */

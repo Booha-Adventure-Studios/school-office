@@ -218,6 +218,43 @@ html, body {
   color: var(--ink-dim);
 }
 
+/* PIN entry at the absence desk */
+.pinForm {
+  display: contents;
+}
+.pinField {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  padding: .35em .5em .35em 1em;
+  border: 1px solid rgba(242, 201, 122, .35);
+  background: rgba(12, 9, 6, .6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  border-radius: 2px;
+  font-size: clamp(15px, 1.9vw, 18px);
+  color: var(--ink-dim);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 500ms ease, transform 500ms ease, border-color 300ms ease;
+}
+.pinField.show { opacity: 1; transform: none; }
+.pinField:focus-within { border-color: var(--glow); }
+.pinField input {
+  appearance: none;
+  width: 8em;
+  border: 0;
+  border-bottom: 1px solid rgba(242, 201, 122, .35);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.15em;
+  letter-spacing: .18em;
+  text-align: center;
+  padding: .3em .2em;
+  outline: none;
+}
+
 /* ---------- Sound toggle ---------- */
 
 #sound {
@@ -272,6 +309,9 @@ html, body {
   }
   .choice { padding: .55em .8em .5em; }
   .choice.leave { grid-column: 1 / -1; }
+  .pinField { grid-column: 1 / -1; justify-content: center; }
+  .pinField input { font-size: 16px; }   /* 16px stops iPhone zooming in */
+  .pinForm .choice.leave { grid-column: auto; }   /* 次へ and 戻る side by side */
 }
 
 /* ---------- Reduced motion ---------- */
