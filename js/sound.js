@@ -19,7 +19,7 @@
   let running = false;
   let noiseBuf = null;
 
-  const LEVEL = { master: 0.9, room: 0.55, fx: 0.7 };
+  const LEVEL = { master: 0.9, room: 0.85, fx: 0.7 };
 
   // D minor colours: Dm9, Bbmaj7, Gm9, Am7 (Hz), four voices each.
   const CHORDS = [
@@ -99,7 +99,7 @@
     lfo.connect(lfoAmt).connect(padFilter.frequency);
     lfo.start();
     const padGain = ctx.createGain();
-    padGain.gain.value = 0.05;
+    padGain.gain.value = 0.14;   // laptop and iMac speakers barely play low notes, so the pad needs room
     padFilter.connect(padGain).connect(roomBus);
 
     voices = CHORDS[0].map((f) => {
@@ -157,7 +157,7 @@
     const f = CHIMES[Math.floor(Math.random() * CHIMES.length)];
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.045, t + 0.01);
+    g.gain.linearRampToValueAtTime(0.08, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
     [1, 2.01].forEach((m, i) => {
       const o = ctx.createOscillator();
@@ -220,6 +220,22 @@
 
   /* ---------- Public ---------- */
 
+  // Safari and Chrome keep a new AudioContext suspended until a tap. resume()
+  // must be called inside that tap; Safari also needs a sound to start in it,
+  // so a silent one-sample buffer is played to wake the speakers.
+  function unlock() {
+    if (!ctx) return;
+    if (ctx.state !== "running") {
+      const p = ctx.resume();
+      if (p && p.catch) p.catch(() => {});
+    }
+    const b = ctx.createBuffer(1, 1, ctx.sampleRate);
+    const s = ctx.createBufferSource();
+    s.buffer = b;
+    s.connect(ctx.destination);
+    s.start(0);
+  }
+
   let enabled = true;
 
   window.OfficeSound = {
@@ -228,7 +244,7 @@
     // Call from a tap. Starts the room if sound is on.
     start() {
       if (!enabled || !ensure()) return;
-      if (ctx.state === "suspended") ctx.resume();
+      unlock();
       if (running) return;
       running = true;
       if (!voices.length) buildRoom();
@@ -256,7 +272,7 @@
 
     tap(back) {
       if (!enabled || !ensure()) return;
-      if (ctx.state === "suspended") ctx.resume();
+      unlock();
       const t = now() + 0.005;
       if (back) { click(t, 1300, 22, 0.35); thump(t, 150, 80, 70, 0.22); }
       else { click(t, 2600, 18, 0.45); thump(t, 210, 100, 55, 0.2); }

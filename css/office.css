@@ -298,19 +298,30 @@ a.choice { text-decoration: none; }   /* link choices (open a page in a new tab)
   display: none;
 }
 #sound.show { display: block; opacity: .8; }
+/* A music note: dim with a slash when off, glowing when on. */
 #sound .icon {
+  position: relative;
   display: block;
-  width: 14px;
-  height: 14px;
   margin: auto;
-  border-radius: 50%;
-  border: 2px solid var(--ink-dim);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink-dim);
+}
+#sound .icon::before { content: "\266A"; }
+#sound .icon::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 50%;
+  border-top: 2px solid var(--ink-dim);
+  transform: rotate(-45deg);
 }
 #sound[aria-pressed="true"] .icon {
-  background: var(--glow);
-  border-color: var(--glow);
-  box-shadow: 0 0 10px var(--glow);
+  color: var(--glow);
+  text-shadow: 0 0 10px var(--glow);
 }
+#sound[aria-pressed="true"] .icon::after { display: none; }
 
 /* ---------- Curtain ---------- */
 

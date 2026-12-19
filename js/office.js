@@ -1146,16 +1146,29 @@
   function setupSound() {
     if (!snd || !snd.available) return;
     el.sound.classList.add("show");
-    soundOn = store.get("sound") !== "off";
+    // "sound2": the old saved choice ("sound") is ignored once, because the old
+    // dot button was easy to switch off by mistake while trying to turn it on.
+    soundOn = store.get("sound2") !== "off";
     snd.setEnabled(false);              // nothing plays before the first tap
     el.sound.setAttribute("aria-pressed", String(soundOn));
     el.sound.addEventListener("click", () => {
       soundOn = !soundOn;
-      store.set("sound", soundOn ? "on" : "off");
+      store.set("sound2", soundOn ? "on" : "off");
       el.sound.setAttribute("aria-pressed", String(soundOn));
       snd.setEnabled(soundOn);
       if (soundOn) snd.tap();
     });
+    // The very first tap or key anywhere on the page starts the room, not only
+    // a choice: browsers allow audio from any user gesture, and a click on the
+    // backdrop or a key press should count too.
+    const firstGesture = (e) => {
+      if (e.target && e.target.closest && e.target.closest("#sound")) return;
+      document.removeEventListener("pointerdown", firstGesture, true);
+      document.removeEventListener("keydown", firstGesture, true);
+      startAmbience();
+    };
+    document.addEventListener("pointerdown", firstGesture, true);
+    document.addEventListener("keydown", firstGesture, true);
   }
 
   function startAmbience() {
