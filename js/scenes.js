@@ -2,8 +2,11 @@
    Each scene:
      mood:    "working" (stays at his papers), "lookup" or "nod" (glances up, then back down), "shoo" (ends the visit)
      line:    { ja, en }  what Ambrose says (optional; leave out for silence)
-     choices: [{ ja, en, next, leave }]  leave: true styles it as the way out
+     choices: [{ ja, en, next, leave, url }]  leave: true styles it as the way out;
+              url opens that page in a new tab and keeps the choices on screen
      end:     true closes the room after the line
+     desk:    "absence" | "note" | "contact" | "reschedule" | "meeting" | "ask"
+              finds the student first (office.js), then runs that errand
 */
 
 window.OFFICE_SCENES = {
@@ -13,11 +16,13 @@ window.OFFICE_SCENES = {
     arrive: {
       mood: "working",
       choices: [
+        { ja: "はじめに・ご登録", en: "Start here: register", next: "contact" },
         { ja: "欠席", en: "Absence", next: "absence" },
+        { ja: "遅刻・お迎え", en: "Drop-off & pickup", next: "note" },
         { ja: "振替", en: "Reschedule", next: "reschedule" },
         { ja: "面談", en: "Meeting", next: "meeting" },
         { ja: "ご質問", en: "Question", next: "question" },
-        { ja: "退室する", en: "Leave", next: "goodbye", leave: true }
+        { ja: "ホームページへ", en: "Homepage", next: "goodbye", leave: true }
       ]
     },
 
@@ -28,7 +33,9 @@ window.OFFICE_SCENES = {
         en: "Anything else?"
       },
       choices: [
+        { ja: "はじめに・ご登録", en: "Start here: register", next: "contact" },
         { ja: "欠席", en: "Absence", next: "absence" },
+        { ja: "遅刻・お迎え", en: "Drop-off & pickup", next: "note" },
         { ja: "振替", en: "Reschedule", next: "reschedule" },
         { ja: "面談", en: "Meeting", next: "meeting" },
         { ja: "ご質問", en: "Question", next: "question" },
@@ -36,39 +43,152 @@ window.OFFICE_SCENES = {
       ]
     },
 
-    // The absence desk. The PIN step and everything after it are built in
-    // office.js from OFFICE_TEXT below, because they depend on the student.
+    // The desk errands. Finding the student and everything after it are
+    // built in office.js from OFFICE_TEXT below, because they depend on the student.
     absence: {
-      mood: "lookup",
-      line: { ja: "欠席ですね。生徒さんのPINを教えてください。", en: "An absence. The student's PIN, please." },
-      input: "pin"
+      desk: "absence",
+      line: { ja: "欠席ですね。", en: "An absence." }
+    },
+
+    note: {
+      desk: "note",
+      line: { ja: "今日の送り迎えのことですね。", en: "About today's drop-off or pickup." }
+    },
+
+    contact: {
+      desk: "contact",
+      line: { ja: "ご連絡先の登録ですね。", en: "Your contact details." }
     },
 
     reschedule: {
       mood: "lookup",
-      line: { ja: "振替ですね。空いている枠をお見せします。", en: "A makeup lesson. Here are the open slots." },
+      line: {
+        ja: "振替ですね。通常のクラスと同じ時間帯でしたら、たいてい大丈夫です。平日の生徒さんは土曜の午前に、土曜の生徒さんは平日に振替ができます。",
+        en: "A makeup lesson. The same time as the usual class is generally fine. Weekday students can make up on Saturday morning, and Saturday students on a weekday."
+      },
       choices: [
-        { ja: "準備中", en: "Coming soon", next: "menu" },
+        { ja: "次へ", en: "Next", next: "rescheduleMore" },
         { ja: "戻る", en: "Back", next: "menu", leave: true }
       ]
     },
 
-    meeting: {
-      mood: "lookup",
-      line: { ja: "ブライアン先生との面談ですね。", en: "A meeting with Bryan." },
+    rescheduleMore: {
+      mood: "working",
+      line: {
+        ja: "プライベートレッスンは振替が難しく、英語塾とお試し期間（最初の8回）は振替がありません。月曜・金曜と第5週はお休みです。ブライアン先生が調整しますので、少しお時間をください。",
+        en: "Private lessons are hard to make up, and there are no makeups for Juku or the trial period (first 8 lessons). The school is closed on Mondays, Fridays and the 5th week. Bryan will arrange it, so please allow a little time."
+      },
       choices: [
-        { ja: "準備中", en: "Coming soon", next: "menu" },
+        { ja: "振替を申し込む", en: "Request a makeup", next: "rescheduleDesk" },
         { ja: "戻る", en: "Back", next: "menu", leave: true }
       ]
+    },
+
+    rescheduleDesk: {
+      desk: "reschedule",
+      line: { ja: "かしこまりました。", en: "Certainly." }
+    },
+
+    meeting: {
+      mood: "lookup",
+      line: {
+        ja: "ブライアン先生との面談ですね。土曜の午後と、日曜の午前・午後に、30分ずつお取りできます。ご希望の時間をうかがって、先生から確定のご連絡をします。",
+        en: "A meeting with Bryan. There are 30-minute times on Saturday afternoons and Sunday mornings and afternoons. Tell me the time you'd like, and Bryan will confirm it."
+      },
+      choices: [
+        { ja: "日時を選ぶ", en: "Choose a time", next: "meetingDesk" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    meetingDesk: {
+      desk: "meeting",
+      line: { ja: "かしこまりました。", en: "Certainly." }
     },
 
     question: {
       mood: "lookup",
       line: { ja: "どのようなことでしょう。", en: "What would you like to know?" },
       choices: [
-        { ja: "準備中", en: "Coming soon", next: "menu" },
+        { ja: "お休みの日", en: "Holidays", next: "qHolidays" },
+        { ja: "宿題", en: "Homework", next: "qHomework" },
+        { ja: "持ち物", en: "What to bring", next: "qBring" },
+        { ja: "PINのこと", en: "PIN help", next: "qPin" },
+        { ja: "アプリの準備", en: "App setup", next: "qApp" },
+        { ja: "先生に伝える", en: "Ask Bryan", next: "qAsk" },
         { ja: "戻る", en: "Back", next: "menu", leave: true }
       ]
+    },
+
+    // Answers from Booha World (how-to.html and school.html), 2026-12-19.
+    qHolidays: {
+      mood: "nod",
+      line: {
+        ja: "レッスンは火・水・木と土曜日で、月4回です。月曜と金曜はお休みで、第5週もレッスンはありません。そのほかのお休みは、ホームページをご覧ください。",
+        en: "Lessons are on Tuesday, Wednesday, Thursday and Saturday, four a month. Mondays and Fridays are closed, and there are no lessons in the 5th week. For other closures, please check the homepage."
+      },
+      choices: [
+        { ja: "ホームページを見る", en: "Open the homepage", url: "https://www.bryanharper.tokyo/" },
+        { ja: "他の質問", en: "Another question", next: "question" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    qHomework: {
+      mood: "nod",
+      line: {
+        ja: "宿題は、最低でも今週の単語15個です。かわりに、Reading Comprehensionの本（任意）でもかまいません。英語塾クラスはノートの宿題はなく、Booha Adventureで復習してきてください。",
+        en: "Homework is at least this week's 15 words, or the optional Reading Comprehension book instead. Juku Class has no notebook homework; just review the week in Booha Adventure."
+      },
+      choices: [
+        { ja: "他の質問", en: "Another question", next: "question" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    qBring: {
+      mood: "nod",
+      line: {
+        ja: "毎回、スマホかタブレットと、英語ノート（4線ノート）をお持ちください。英語塾クラスはイヤホンもどうぞ。",
+        en: "Bring a phone or tablet and a 4-line English notebook every week. Juku students, bring earbuds too."
+      },
+      choices: [
+        { ja: "他の質問", en: "Another question", next: "question" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    qPin: {
+      mood: "nod",
+      line: {
+        ja: "PINは生徒1人に1つで、どの端末でも使えます。ログインできるのは同時に1台だけです。PINは他の人に教えないでください。",
+        en: "Each student has one PIN for any device, signed in on one device at a time. Keep it private."
+      },
+      choices: [
+        { ja: "くわしい説明", en: "Full guide", url: "https://booha-adventure-studios.github.io/booha-world/how-to.html" },
+        { ja: "他の質問", en: "Another question", next: "question" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    qApp: {
+      mood: "nod",
+      line: {
+        ja: "Booha Adventureはブラウザから追加するアプリです。iPadやiPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChromeの「インストール」。名前とPINでログインします。",
+        en: "Booha Adventure is added from the browser. On iPad or iPhone, Safari's Share button, then Add to Home Screen; on Android, Install in Chrome. Then sign in with name and PIN."
+      },
+      choices: [
+        { ja: "くわしい説明", en: "Full guide", url: "https://booha-adventure-studios.github.io/booha-world/how-to.html" },
+        { ja: "Booha Adventureを開く", en: "Open Booha Adventure", url: "https://www.bryanharper.tokyo/enter-booha" },
+        { ja: "他の質問", en: "Another question", next: "question" },
+        { ja: "戻る", en: "Back", next: "menu", leave: true }
+      ]
+    },
+
+    // Anything else, including leaving the school or a complaint: a private note to Bryan.
+    qAsk: {
+      desk: "ask",
+      line: { ja: "ブライアン先生にお伝えすることですね。", en: "Something for Bryan." }
     },
 
     goodbye: {
@@ -79,8 +199,95 @@ window.OFFICE_SCENES = {
   }
 };
 
-/* What Ambrose says at the absence desk. {name}, {date}, {receipt} are filled in. */
+/* What Ambrose says at the desk. {name}, {date}, {receipt}, {email}, {names} are filled in. */
 window.OFFICE_TEXT = {
+  // Finding the student
+  askPin:       { ja: "生徒さんのPINを教えてください。", en: "The student's PIN, please." },
+  whoFor:       { ja: "どなたのご用件でしょう。", en: "Who is it for?" },
+  studentName:  { ja: "{name}さん", en: "{name}" },
+  someoneElse:  { ja: "別の生徒さん", en: "Someone else" },
+  forgetPins:   { ja: "PINを消す", en: "Forget PINs here" },
+  pinsForgotten:{ ja: "この端末に覚えていたPINを消しました。", en: "I've forgotten the PINs on this device." },
+  pinChanged:   { ja: "PINが変わったようです。新しいPINを教えてください。", en: "That PIN seems to have changed. The new one, please." },
+
+  // Contact email
+  registerFirst:{ ja: "{name}さんですね。ご連絡先のメールアドレスが、まだ帳面にありません。先にご登録いただけますか。", en: "{name}. I don't have a contact email yet. Shall we add it first?" },
+  registerNow:  { ja: "登録する", en: "Add it now" },
+  later:        { ja: "あとで", en: "Later" },
+  askEmailFor:  { ja: "{name}さんですね。ご連絡先のメールアドレスを教えてください。", en: "{name}. Your contact email, please." },
+  askEmail:     { ja: "ご連絡先のメールアドレスを教えてください。", en: "Your contact email, please." },
+  askNewEmail:  { ja: "新しいメールアドレスを教えてください。", en: "The new email address, please." },
+  emailLabel:   { ja: "メール", en: "Email" },
+  badEmail:     { ja: "そのアドレスは読み取れませんでした。もう一度どうぞ。", en: "I couldn't read that address. Once more, please." },
+  confirmEmail: { ja: "{email} でよろしいですか。", en: "{email}, is that right?" },
+  yes:          { ja: "はい", en: "Yes" },
+  no:           { ja: "いいえ", en: "No" },
+  fixEmail:     { ja: "直す", en: "Fix it" },
+  emailSaved:   { ja: "帳面に書きとめました。", en: "It's in my book." },
+  siblingsUpdated: { ja: "{names}も同じご連絡先にしておきます。", en: "Brothers and sisters get the same address." },
+  contactOnFile:{ ja: "{name}さんのご連絡先は {email} です。", en: "{name}'s contact email is {email}." },
+  keepEmail:    { ja: "このまま", en: "That's right" },
+  changeEmail:  { ja: "変更する", en: "Change it" },
+  anySiblings:  { ja: "ほかにも、当教室に通っているお子さんはいらっしゃいますか。", en: "Any other children at the school?" },
+  anyMoreSiblings: { ja: "ほかにもいらっしゃいますか。", en: "Any others?" },
+  siblingPin:   { ja: "そのお子さんのPINを教えてください。", en: "That child's PIN, please." },
+  sameStudent:  { ja: "それは{name}さんのPINです。ほかのお子さんのPINをどうぞ。", en: "That's {name}'s PIN. The other child's, please." },
+  siblingLinked:{ ja: "{name}さんも同じご連絡先で登録しました。", en: "{name} is registered with the same contact." },
+
+  // Private comments
+  commentAsk:   { ja: "ブライアン先生へのご意見やご要望があれば、どうぞ。先生だけが読みます。", en: "Any comments or requests for Bryan? Only he reads them." },
+  commentLabel: { ja: "ご意見", en: "Comment" },
+  send:         { ja: "渡す", en: "Send" },
+  nothing:      { ja: "特になし", en: "Nothing" },
+  allSet:       { ja: "以上で承りました。", en: "That's all noted." },
+  commentThanks:{ ja: "お預かりしました。ブライアン先生にお渡しします。", en: "I'll pass it to Bryan." },
+
+  // Drop-off and pickup (today)
+  noteWhat:     { ja: "{name}さんですね。今日はどうなさいましたか。", en: "{name}. What's happening today?" },
+  noteKinds: [
+    { key: "lateArrival", ja: "遅れて到着します", en: "Arriving late" },
+    { key: "latePickup",  ja: "お迎えが遅れます", en: "Picking up late" },
+    { key: "earlyPickup", ja: "早めにお迎えに行きます", en: "Picking up early" }
+  ],
+  noteHowLate:  { ja: "どのくらい遅れそうですか。", en: "About how late?" },
+  noteHowEarly: { ja: "どのくらい早くいらっしゃいますか。", en: "About how early?" },
+  noteMinutes: [
+    { key: "10", ja: "10分ほど", en: "About 10 min" },
+    { key: "20", ja: "20分ほど", en: "About 20 min" },
+    { key: "30", ja: "30分以上", en: "30 min or more" }
+  ],
+  notePassed:   { ja: "承りました。ブライアン先生にお伝えします。受付番号は {receipt} です。", en: "Noted. I'll let Bryan know. Receipt {receipt}." },
+  noteNoLesson: { ja: "今日は{name}さんのレッスンの日ではないようですが、そのままお伝えしておきます。", en: "Today isn't {name}'s usual lesson day, but I'll pass it on." },
+
+  // Ask Bryan (questions, leaving, complaints)
+  askWhat:      { ja: "{name}さんですね。どのようなことでしょう。退会のご相談やご意見も、こちらからどうぞ。先生だけが読みます。", en: "{name}. What would you like to tell Bryan? Leaving the school or a complaint, too. Only he reads it." },
+  askLabel:     { ja: "ご用件", en: "Message" },
+  askThanks:    { ja: "お預かりしました。ブライアン先生にお渡しします。受付番号は {receipt} です。", en: "I'll pass it to Bryan. Receipt {receipt}." },
+
+  // Makeup lessons (振替)
+  makeupWhich:  { ja: "{name}さんですね。どのレッスンの振替でしょう。", en: "{name}. Which lesson is the makeup for?" },
+  makeupEarlier:{ ja: "以前のレッスン", en: "An earlier lesson" },
+  makeupPref:   { ja: "振替のご希望はどちらですか。", en: "When would suit you?" },
+  makeupPrefs: [
+    { key: "saturday", ja: "土曜の午前", en: "Saturday morning" },
+    { key: "weekday",  ja: "平日", en: "A weekday" },
+    { key: "any",      ja: "どちらでも", en: "Either" }
+  ],
+  makeupNote:   { ja: "ご都合の悪い曜日や時間があれば、どうぞ。", en: "Any days or times that don't work? (optional)" },
+  makeupDone:   { ja: "承りました。ブライアン先生が日程を調整して、ご連絡します。受付番号は {receipt} です。", en: "Noted. Bryan will arrange a time and get back to you. Receipt {receipt}." },
+
+  // Meetings (面談)
+  meetingDay:   { ja: "{name}さんですね。ご希望の日をお選びください。", en: "{name}. Which day would you like?" },
+  meetingMoreDays: { ja: "その先の日です。", en: "Later days." },
+  meetingOpen:  { ja: "{n}枠", en: "{n} open" },
+  meetingTime:  { ja: "{date}ですね。ご希望の時間をお選びください。", en: "{date}. Which time?" },
+  meetingNote:  { ja: "お話ししたいことがあれば、どうぞ。", en: "Anything you'd like to talk about? (optional)" },
+  meetingNone:  { ja: "あいにく、いまお取りできる時間がありません。ご質問から先生にお伝えください。", en: "Sorry, there are no open times right now. Please send Bryan a note from Question." },
+  meetingTaken: { ja: "その時間は、ちょうど埋まってしまいました。別の時間をどうぞ。", en: "That time was just taken. Please choose another." },
+  meetingDone:  { ja: "{date} {time}でご希望を承りました。ブライアン先生が確認して、ご連絡します。受付番号は {receipt} です。", en: "Requested for {date} at {time}. Bryan will check and confirm. Receipt {receipt}." },
+  emailedRequest: { ja: "受付のメールをお送りしました。", en: "A confirmation email is on its way." },
+
+  // Absence
   pinLabel:     { ja: "PIN", en: "PIN" },
   pinNext:      { ja: "次へ", en: "Next" },
   back:         { ja: "戻る", en: "Back" },

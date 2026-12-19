@@ -20,8 +20,7 @@
     lineEn: $("lineEn"),
     choices: $("choices"),
     sound: $("sound"),
-    curtain: $("curtain"),
-    ambience: $("ambience")
+    curtain: $("curtain")
   };
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +35,9 @@
     },
     set(key, value) {
       try { localStorage.setItem(cfg.storagePrefix + key, value); } catch (e) { /* ignore */ }
+    },
+    remove(key) {
+      try { localStorage.removeItem(cfg.storagePrefix + key); } catch (e) { /* ignore */ }
     }
   };
 
@@ -75,6 +77,17 @@
   function endView() {
     const vw = innerWidth, vh = innerHeight;
     const f = cfg.frame;
+    const W = cfg.world.width, H = cfg.world.height;
+    // Phones held upright, and short landscape screens: the words and buttons
+    // fill the bottom, so show all of Ambrose in the top part of the screen.
+    if (vh > vw || vh < 500) {
+      const cover = Math.max(vw / W, vh / H);
+      const s = vh > vw
+        ? Math.max(cover, Math.min(vw * 0.82, 440) / cfg.pose.w)
+        : Math.max(cover, (vh * 0.42) / cfg.pose.h);
+      const faceAt = vh > vw ? 0.3 : 0.32;       // face this far down the screen
+      return { s, cx: cfg.focus.x, cy: cfg.focus.y + (0.5 - faceAt) * vh / s };
+    }
     const s = Math.max(vw / f.w, vh / f.h) * cfg.camera.tighten;
     const hw = vw / (2 * s), hh = vh / (2 * s);
     // Aim at Ambrose, but stay inside the desk framing when there is room to
@@ -234,6 +247,7 @@
       if (mood === "shoo") show("shoo", cfg.poseFadeMs);
     } else {
       show(next, cfg.poseFadeMs);   // lookup, nod
+      if (next === "nod") sfx("stamp");
     }
   }
 
@@ -271,13 +285,21 @@
   async function showChoices(choices) {
     el.choices.innerHTML = "";
     const buttons = choices.map((c) => {
-      const b = document.createElement("button");
-      b.type = "button";
+      // A choice with a url is a link: it opens in a new tab and the office stays put.
+      const b = document.createElement(c.url ? "a" : "button");
+      if (c.url) {
+        b.href = c.url;
+        b.target = "_blank";
+        b.rel = "noopener";
+        b.addEventListener("click", () => { startAmbience(); sfx("tap"); });
+      } else {
+        b.type = "button";
+      }
       b.className = "choice" + (c.leave ? " leave" : "");
       b.innerHTML = `<span lang="ja"></span><small lang="en"></small>`;
       b.querySelector("span").textContent = c.ja;
       b.querySelector("small").textContent = c.en;
-      b.addEventListener("click", () => choose(c), { once: true });
+      if (!c.url) b.addEventListener("click", () => choose(c), { once: true });
       el.choices.appendChild(b);
       return b;
     });
@@ -293,6 +315,7 @@
     if (busy) return;
     waitingForTap = false;
     startAmbience();
+    sfx("tap", !!choice.leave);
     if (choice.action) choice.action();
     else playScene(choice.next);
   }
@@ -304,6 +327,7 @@
     const scene = typeof id === "string" ? data.scenes[id] : id;
     if (!scene) return;
     if (id === "menu" || id === "goodbye") clearVisit();
+    if (scene.desk) return startDesk(scene.desk, scene.line);
     busy = true;
     el.choices.innerHTML = "";
 
@@ -328,21 +352,23 @@
     }
 
     busy = false;
-    if (scene.input === "pin") showPinForm();
     if (scene.choices) await showChoices(scene.choices);
     if (scene.end) leave();
   }
 
-  /* ---------- Absence desk ----------
-     The PIN lives only in this variable while the visitor is at the desk.
-     It is never saved, and it is cleared on the way back to the menu. */
+  /* ---------- The desk ----------
+     Every errand (absence, drop-off and pickup note, contact and comments)
+     starts by finding the student. A PIN that worked is remembered on this
+     device with the child's first name (storage key office_pins), so a family
+     types it once. "別の生徒さん" lets someone else use the same device, and
+     "PINを消す" clears the device. Nothing else about the student is stored. */
 
   const T = window.OFFICE_TEXT;
   let visit = {};
 
   function clearVisit() { visit = {}; }
 
-  // Fills {name}, {date}, {receipt} into a { ja, en } line.
+  // Fills {name}, {date}, {receipt}, {email}, {names} into a { ja, en } line.
   function fill(line, vars) {
     const f = (t) => String(t || "").replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? vars[k] : m));
     return { ja: f(line.ja), en: f(line.en) };
@@ -378,7 +404,40 @@
     }
   }
 
+  /* ----- Remembered PINs ----- */
+
+  const MAX_SAVED = 6;
+
+  function savedStudents() {
+    try {
+      const list = JSON.parse(store.get("pins") || "[]");
+      return Array.isArray(list)
+        ? list.filter((s) => s && typeof s.pin === "string" && s.pin).slice(0, MAX_SAVED)
+        : [];
+    } catch (e) { return []; }
+  }
+
+  function saveStudents(list) {
+    if (list.length) store.set("pins", JSON.stringify(list.slice(0, MAX_SAVED)));
+    else store.remove("pins");
+  }
+
+  function rememberStudent(pin, name) {
+    const same = (s) => s.pin.toUpperCase() === pin.toUpperCase();
+    saveStudents([{ pin, name: name || "" }].concat(savedStudents().filter((s) => !same(s))));
+  }
+
+  function forgetStudent(pin) {
+    saveStudents(savedStudents().filter((s) => s.pin.toUpperCase() !== pin.toUpperCase()));
+  }
+
+  /* ----- Shared pieces ----- */
+
   const backToMenu = { ja: T.back.ja, en: T.back.en, next: "menu", leave: true };
+  const doneChoices = [
+    { ja: T.somethingElse.ja, en: T.somethingElse.en, next: "menu" },
+    { ja: T.thanks.ja, en: T.thanks.en, next: "goodbye", leave: true }
+  ];
 
   function sorryScene(line, extra) {
     return { mood: "lookup", line, choices: (extra || []).concat([backToMenu]) };
@@ -392,43 +451,137 @@
     await sayLine(line);
   }
 
-  function showPinForm() {
+  // Answers every call can give. Returns true when it handled the reply.
+  function commonFailure(res) {
+    const reason = res && res.reason;
+    if (reason === "RATE_LIMITED") { clearVisit(); playScene(sorryScene(T.slowDown)); return true; }
+    if (reason === "PIN_SHARED") { clearVisit(); playScene(sorryScene(T.pinShared)); return true; }
+    return false;
+  }
+
+  /* One text box with 次へ and 戻る, styled like the choices.
+     kind: "pin" | "email" | "comment" */
+  function showForm(opts) {
     el.choices.innerHTML = "";
     const form = document.createElement("form");
-    form.className = "pinForm";
+    form.className = "pinForm" + (opts.kind === "pin" ? "" : " wide");
     form.autocomplete = "off";
-    form.innerHTML =
-      `<label class="pinField"><span lang="ja"></span>` +
-      `<input type="text" name="pin" maxlength="32" autocomplete="off" autocapitalize="characters"` +
-      ` autocorrect="off" spellcheck="false" enterkeyhint="go" required></label>` +
-      `<button type="submit" class="choice"><span lang="ja"></span><small lang="en"></small></button>` +
-      `<button type="button" class="choice leave"><span lang="ja"></span><small lang="en"></small></button>`;
-    form.querySelector(".pinField span").textContent = T.pinLabel.ja;
-    const input = form.querySelector("input");
-    input.setAttribute("aria-label", "PIN");
-    const [next, back] = form.querySelectorAll("button");
-    next.querySelector("span").textContent = T.pinNext.ja;
-    next.querySelector("small").textContent = T.pinNext.en;
-    back.querySelector("span").textContent = T.back.ja;
-    back.querySelector("small").textContent = T.back.en;
+    form.noValidate = true;
+
+    const label = document.createElement("label");
+    label.className = "pinField" + (opts.kind === "comment" ? " note" : "");
+    const tag = document.createElement("span");
+    tag.lang = "ja";
+    tag.textContent = opts.label.ja;
+    label.appendChild(tag);
+
+    let input;
+    if (opts.kind === "comment") {
+      input = document.createElement("textarea");
+      input.rows = 4;
+      input.maxLength = 800;
+    } else {
+      input = document.createElement("input");
+      input.type = opts.kind === "email" ? "email" : "text";
+      input.maxLength = opts.kind === "email" ? 254 : 32;
+      input.enterKeyHint = "go";
+      if (opts.kind === "email") {
+        input.setAttribute("autocomplete", "email");
+        input.setAttribute("inputmode", "email");
+        input.autocapitalize = "off";
+      } else {
+        input.setAttribute("autocomplete", "off");
+        input.autocapitalize = "characters";
+      }
+    }
+    input.name = opts.kind;
+    input.spellcheck = false;
+    input.setAttribute("autocorrect", "off");
+    input.setAttribute("aria-label", opts.label.en);
+    if (opts.value) input.value = opts.value;
+    label.appendChild(input);
+    form.appendChild(label);
+
+    const button = (text, cls) => {
+      const b = document.createElement("button");
+      b.className = "choice" + (cls ? " " + cls : "");
+      b.innerHTML = `<span lang="ja"></span><small lang="en"></small>`;
+      b.querySelector("span").textContent = text.ja;
+      b.querySelector("small").textContent = text.en;
+      form.appendChild(b);
+      return b;
+    };
+    const next = button(opts.next || T.pinNext);
+    next.type = "submit";
+    const back = button(opts.back || T.back, "leave");
+    back.type = "button";
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const pin = input.value.trim();
-      if (!pin) { input.focus(); return; }
+      const value = input.value.trim();
+      if (!value && !opts.allowEmpty) { input.focus(); return; }
       if (busy) return;
       input.blur();
-      visit.pin = pin;
-      identify();
+      waitingForTap = false;
+      startAmbience();
+      sfx("tap");
+      opts.onSubmit(value);
     });
-    back.addEventListener("click", () => choose(backToMenu), { once: true });
+    back.addEventListener("click", () => {
+      if (busy) return;
+      waitingForTap = false;
+      if (opts.onBack) sfx("tap", true);
+      (opts.onBack || (() => choose(backToMenu)))();
+    }, { once: true });
 
     el.choices.appendChild(form);
+    sfx("rustle");
     requestAnimationFrame(() => {
       form.querySelectorAll(".choice, .pinField").forEach((b) => b.classList.add("show"));
       input.focus({ preventScroll: true });
     });
     waitingForTap = true;
+  }
+
+  // Plays a line, then shows a form under it.
+  async function formScene(line, opts, mood) {
+    await playScene({ mood: mood || "lookup", line });
+    showForm(opts);
+  }
+
+  /* ----- Finding the student ----- */
+
+  // kind: "absence" | "note" | "contact" | "reschedule" | "meeting" | "ask"; intro: the scene's opening line.
+  function startDesk(kind, intro) {
+    visit = { kind, intro };
+    const saved = savedStudents();
+    if (!saved.length) return askPin(join(intro, T.askPin));
+
+    const choices = saved.map((s) => ({
+      ja: s.name ? fill(T.studentName, { name: s.name }).ja : "••••",
+      en: "",
+      action: () => { visit.fromSaved = true; visit.pin = s.pin; identify(); }
+    }));
+    choices.push({ ja: T.someoneElse.ja, en: T.someoneElse.en, action: () => askPin(T.askPin) });
+    choices.push({ ja: T.forgetPins.ja, en: T.forgetPins.en, action: forgetAll });
+    choices.push(backToMenu);
+    return playScene({ mood: "lookup", line: join(intro, T.whoFor), choices });
+  }
+
+  function askPin(line) {
+    visit.fromSaved = false;
+    visit.pin = "";
+    return formScene(line, {
+      kind: "pin",
+      label: T.pinLabel,
+      onSubmit: (pin) => { visit.pin = pin; identify(); }
+    });
+  }
+
+  function forgetAll() {
+    saveStudents([]);
+    clearVisit();
+    playScene({ mood: "nod", line: T.pinsForgotten, choices: [backToMenu] });
   }
 
   async function identify() {
@@ -442,21 +595,52 @@
     }
 
     if (!res || !res.ok) {
-      const reason = res && res.reason;
-      if (reason === "BAD_PIN") {
-        visit.pin = "";
-        return playScene({ mood: "lookup", line: T.badPin, input: "pin" });
+      if (res && res.reason === "BAD_PIN") {
+        // A remembered PIN that stopped working was changed: forget it.
+        if (visit.fromSaved) { forgetStudent(visit.pin); return askPin(T.pinChanged); }
+        return askPin(T.badPin);
       }
+      if (commonFailure(res)) return;
       clearVisit();
-      if (reason === "RATE_LIMITED") return playScene(sorryScene(T.slowDown));
-      if (reason === "PIN_SHARED") return playScene(sorryScene(T.pinShared));
       return playScene(sorryScene(T.offline));
     }
 
-    visit.firstName = res.firstName || "";
-    visit.lessons = Array.isArray(res.lessons) ? res.lessons : [];
-    if (!visit.lessons.length) {
-      const name = visit.firstName;
+    rememberStudent(visit.pin, res.firstName);
+    visit.student = {
+      name: res.firstName || "",
+      registered: res.registered === true,
+      emailHint: res.emailHint || "",
+      lessons: Array.isArray(res.lessons) ? res.lessons : []
+    };
+
+    if (visit.kind === "contact") return contactScene();
+    if (visit.kind === "ask") return askBryan();
+    if (!visit.student.registered) {
+      return playScene({
+        mood: "lookup",
+        line: fill(T.registerFirst, { name: visit.student.name }),
+        choices: [
+          { ja: T.registerNow.ja, en: T.registerNow.en, action: () => askEmail(T.askEmail, carryOn) },
+          { ja: T.later.ja, en: T.later.en, leave: true, action: carryOn }
+        ]
+      });
+    }
+    carryOn();
+  }
+
+  // The errand the visitor came for, once the student is known.
+  function carryOn() {
+    if (visit.kind === "note") return playScene(noteKindScene());
+    if (visit.kind === "reschedule") return playScene(makeupLessonScene(0));
+    if (visit.kind === "meeting") return loadMeetingDays();
+    return startAbsence();
+  }
+
+  /* ----- Absence ----- */
+
+  function startAbsence() {
+    if (!visit.student.lessons.length) {
+      const name = visit.student.name;
       clearVisit();
       return playScene(sorryScene(fill(T.noLessons, { name })));
     }
@@ -465,19 +649,20 @@
 
   // Real lesson dates, three at a time.
   function lessonScene(offset) {
-    const shown = visit.lessons.slice(offset, offset + 3);
+    const lessons = visit.student.lessons;
+    const shown = lessons.slice(offset, offset + 3);
     const choices = shown.map((l) => ({
       ja: (l.when === "today" ? T.today.ja + "　" : "") + l.label,
       en: l.start,
       action: () => pickLesson(l)
     }));
-    if (visit.lessons.length > offset + 3) {
+    if (lessons.length > offset + 3) {
       choices.push({ ja: T.more.ja, en: T.more.en, action: () => playScene(lessonScene(offset + 3)) });
     }
     choices.push(backToMenu);
     return {
       mood: offset === 0 ? "lookup" : "working",
-      line: offset === 0 ? fill(T.whichLesson, { name: visit.firstName }) : T.laterLessons,
+      line: offset === 0 ? fill(T.whichLesson, { name: visit.student.name }) : T.laterLessons,
       choices
     };
   }
@@ -511,9 +696,9 @@
     }
 
     if (!res || !res.ok) {
+      if (commonFailure(res)) return;
       const reason = res && res.reason;
       clearVisit();
-      if (reason === "RATE_LIMITED") return playScene(sorryScene(T.slowDown));
       if (reason === "INVALID_DATE" || reason === "BAD_PIN") return playScene(sorryScene(T.dateGone));
       return playScene(sorryScene(T.offline));
     }
@@ -528,14 +713,408 @@
           T.takeCare
         );
     clearVisit();
+    playScene({ mood: "nod", line, choices: doneChoices });
+  }
+
+  /* ----- Drop-off and pickup notes (today only, urgent) ----- */
+
+  function noteKindScene() {
+    return {
+      mood: "lookup",
+      line: fill(T.noteWhat, { name: visit.student.name }),
+      choices: T.noteKinds.map((k) => ({
+        ja: k.ja, en: k.en,
+        action: () => { visit.noteKind = k; playScene(noteMinutesScene()); }
+      })).concat([backToMenu])
+    };
+  }
+
+  function noteMinutesScene() {
+    return {
+      mood: "lookup",
+      line: visit.noteKind.key === "earlyPickup" ? T.noteHowEarly : T.noteHowLate,
+      choices: T.noteMinutes.map((m) => ({
+        ja: m.ja, en: m.en,
+        action: () => { visit.requestId = newRequestId(); submitNote(m.key); }
+      })).concat([{ ja: T.back.ja, en: T.back.en, leave: true, action: () => playScene(noteKindScene()) }])
+    };
+  }
+
+  async function submitNote(minutes) {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeNote", {
+        pin: visit.pin,
+        requestId: visit.requestId,
+        kind: visit.noteKind.key,
+        minutes
+      });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitNote(minutes) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    const name = visit.student.name;
+    const line = join(
+      fill(T.notePassed, { receipt: res.receiptNo || "" }),
+      res.lessonToday === false ? fill(T.noteNoLesson, { name }) : null
+    );
+    clearVisit();
+    playScene({ mood: "nod", line, choices: doneChoices });
+  }
+
+  /* ----- Contact email, brothers and sisters, private comments ----- */
+
+  function contactScene() {
+    const s = visit.student;
+    if (!s.registered) return askEmail(fill(T.askEmailFor, { name: s.name }), askSiblings);
     playScene({
-      mood: "nod",
-      line,
+      mood: "lookup",
+      line: fill(T.contactOnFile, { name: s.name, email: s.emailHint }),
       choices: [
-        { ja: T.somethingElse.ja, en: T.somethingElse.en, next: "menu" },
-        { ja: T.thanks.ja, en: T.thanks.en, next: "goodbye", leave: true }
+        { ja: T.keepEmail.ja, en: T.keepEmail.en, action: askSiblings },
+        { ja: T.changeEmail.ja, en: T.changeEmail.en, action: () => askEmail(T.askNewEmail, askSiblings) },
+        backToMenu
       ]
     });
+  }
+
+  // then: what comes after a successful registration.
+  function askEmail(line, then) {
+    visit.afterEmail = then;
+    return formScene(line, {
+      kind: "email",
+      label: T.emailLabel,
+      value: visit.typedEmail || "",
+      onSubmit: (email) => {
+        visit.typedEmail = email;
+        if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(email)) return askEmail(T.badEmail, then);
+        playScene({
+          mood: "lookup",
+          line: fill(T.confirmEmail, { email }),
+          choices: [
+            { ja: T.yes.ja, en: T.yes.en, action: () => saveEmail(email) },
+            { ja: T.fixEmail.ja, en: T.fixEmail.en, leave: true, action: () => askEmail(T.askEmail, then) }
+          ]
+        });
+      }
+    });
+  }
+
+  async function saveEmail(email) {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeRegister", { pin: visit.pin, email });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => saveEmail(email) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      if (res && res.reason === "BAD_EMAIL") return askEmail(T.badEmail, visit.afterEmail);
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    visit.student.registered = true;
+    visit.student.emailHint = res.emailHint || "";
+    visit.typedEmail = "";
+    const sibs = Array.isArray(res.siblings) ? res.siblings.filter(Boolean) : [];
+    const line = join(
+      T.emailSaved,
+      sibs.length ? fill(T.siblingsUpdated, { names: sibs.map((n) => fill(T.studentName, { name: n }).ja).join("、") }) : null
+    );
+    const then = visit.afterEmail || askSiblings;
+    await playScene({ mood: "nod", line });
+    await wait(600);
+    then();
+  }
+
+  function askSiblings(again) {
+    playScene({
+      mood: "lookup",
+      line: again === true ? T.anyMoreSiblings : T.anySiblings,
+      choices: [
+        { ja: T.yes.ja, en: T.yes.en, action: () => askSiblingPin(T.siblingPin) },
+        { ja: T.no.ja, en: T.no.en, action: askComment }
+      ]
+    });
+  }
+
+  function askSiblingPin(line) {
+    return formScene(line, {
+      kind: "pin",
+      label: T.pinLabel,
+      onSubmit: linkSibling,
+      onBack: askComment,
+      back: T.no
+    });
+  }
+
+  async function linkSibling(sibPin) {
+    await working(T.checking);
+    let res;
+    try {
+      res = await api("officeRegister", { pin: sibPin, withPin: visit.pin });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => linkSibling(sibPin) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      const reason = res && res.reason;
+      if (reason === "BAD_PIN") return askSiblingPin(T.badPin);
+      if (reason === "SAME_STUDENT") return askSiblingPin(fill(T.sameStudent, { name: visit.student.name }));
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    rememberStudent(sibPin, res.firstName);
+    await playScene({ mood: "nod", line: fill(T.siblingLinked, { name: res.firstName || "" }) });
+    await wait(500);
+    askSiblings(true);
+  }
+
+  function askComment() {
+    visit.requestId = newRequestId();
+    return formScene(T.commentAsk, {
+      kind: "comment",
+      label: T.commentLabel,
+      next: T.send,
+      back: T.nothing,
+      onSubmit: submitComment,
+      onBack: () => {
+        clearVisit();
+        playScene({ mood: "nod", line: T.allSet, choices: doneChoices });
+      }
+    });
+  }
+
+  async function submitComment(text) {
+    visit.commentText = text;
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeComment", { pin: visit.pin, requestId: visit.requestId, text });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitComment(text) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    clearVisit();
+    playScene({ mood: "nod", line: T.commentThanks, choices: doneChoices });
+  }
+
+  /* ----- Optional note form, shared by makeups and meetings ----- */
+
+  // Shows a comment box with 渡す and 特になし. Both go on to send(text).
+  function optionalNote(line, send) {
+    return formScene(line, {
+      kind: "comment",
+      label: T.commentLabel,
+      next: T.send,
+      back: T.nothing,
+      allowEmpty: true,
+      onSubmit: (text) => send(text),
+      onBack: () => send("")
+    });
+  }
+
+  /* ----- Ask Bryan (questions, leaving the school, complaints) ----- */
+
+  function askBryan() {
+    visit.requestId = newRequestId();
+    return formScene(fill(T.askWhat, { name: visit.student.name }), {
+      kind: "comment",
+      label: T.askLabel,
+      next: T.send,
+      onSubmit: submitAsk
+    });
+  }
+
+  async function submitAsk(text) {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeComment", { pin: visit.pin, requestId: visit.requestId, text });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitAsk(text) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    clearVisit();
+    playScene({ mood: "nod", line: fill(T.askThanks, { receipt: res.receiptNo || "" }), choices: doneChoices });
+  }
+
+  /* ----- Makeup lessons (振替): a request Bryan arranges later ----- */
+
+  function makeupLessonScene(offset) {
+    const lessons = visit.student.lessons;
+    const shown = lessons.slice(offset, offset + 3);
+    const choices = shown.map((l) => ({
+      ja: (l.when === "today" ? T.today.ja + "　" : "") + l.label,
+      en: l.start,
+      action: () => { visit.makeupDate = l.date; playScene(makeupPrefScene()); }
+    }));
+    if (lessons.length > offset + 3) {
+      choices.push({ ja: T.more.ja, en: T.more.en, action: () => playScene(makeupLessonScene(offset + 3)) });
+    }
+    choices.push({ ja: T.makeupEarlier.ja, en: T.makeupEarlier.en,
+      action: () => { visit.makeupDate = ""; playScene(makeupPrefScene()); } });
+    choices.push(backToMenu);
+    return {
+      mood: offset === 0 ? "lookup" : "working",
+      line: offset === 0 ? fill(T.makeupWhich, { name: visit.student.name }) : T.laterLessons,
+      choices
+    };
+  }
+
+  function makeupPrefScene() {
+    return {
+      mood: "lookup",
+      line: T.makeupPref,
+      choices: T.makeupPrefs.map((p) => ({
+        ja: p.ja, en: p.en,
+        action: () => {
+          visit.makeupPref = p.key;
+          visit.requestId = newRequestId();
+          optionalNote(T.makeupNote, submitMakeup);
+        }
+      })).concat([{ ja: T.back.ja, en: T.back.en, leave: true, action: () => playScene(makeupLessonScene(0)) }])
+    };
+  }
+
+  async function submitMakeup(text) {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeReschedule", {
+        pin: visit.pin,
+        requestId: visit.requestId,
+        lessonDate: visit.makeupDate || "",
+        preference: visit.makeupPref,
+        text
+      });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitMakeup(text) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      if (res && res.reason === "INVALID_DATE") return playScene(sorryScene(T.dateGone));
+      return playScene(sorryScene(T.offline));
+    }
+    const line = join(fill(T.makeupDone, { receipt: res.receiptNo || "" }), res.parentEmailed ? T.emailedRequest : null);
+    clearVisit();
+    playScene({ mood: "nod", line, choices: doneChoices });
+  }
+
+  /* ----- Meetings (面談): a requested 30-minute slot, confirmed by Bryan ----- */
+
+  async function loadMeetingDays(line) {
+    await working(T.checking);
+    let res;
+    try {
+      res = await api("officeMeetingSlots", { pin: visit.pin });
+    } catch (e) {
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    visit.meetingDays = Array.isArray(res.days) ? res.days.filter((d) => d && d.times && d.times.length) : [];
+    if (!visit.meetingDays.length) {
+      clearVisit();
+      return playScene(sorryScene(T.meetingNone));
+    }
+    playScene(meetingDayScene(0, line));
+  }
+
+  // Open days, three at a time.
+  function meetingDayScene(offset, line) {
+    const days = visit.meetingDays;
+    const choices = days.slice(offset, offset + 3).map((d) => ({
+      ja: d.label,
+      en: fill(T.meetingOpen, { n: d.times.length }).en,
+      action: () => playScene(meetingTimeScene(d))
+    }));
+    if (days.length > offset + 3) {
+      choices.push({ ja: T.more.ja, en: T.more.en, action: () => playScene(meetingDayScene(offset + 3)) });
+    }
+    choices.push(backToMenu);
+    return {
+      mood: offset === 0 ? "lookup" : "working",
+      line: line || (offset === 0 ? fill(T.meetingDay, { name: visit.student.name }) : T.meetingMoreDays),
+      choices
+    };
+  }
+
+  function meetingTimeScene(day) {
+    return {
+      mood: "lookup",
+      line: fill(T.meetingTime, { date: day.label }),
+      choices: day.times.map((t) => ({
+        ja: t, en: "30 min",
+        action: () => {
+          visit.meetingSlot = { date: day.date, label: day.label, time: t };
+          visit.requestId = newRequestId();
+          optionalNote(T.meetingNote, submitMeeting);
+        }
+      })).concat([{ ja: T.back.ja, en: T.back.en, leave: true, action: () => playScene(meetingDayScene(0)) }])
+    };
+  }
+
+  async function submitMeeting(text) {
+    const slot = visit.meetingSlot;
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeMeeting", {
+        pin: visit.pin,
+        requestId: visit.requestId,
+        date: slot.date,
+        time: slot.time,
+        text
+      });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => submitMeeting(text) }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      if (res && (res.reason === "SLOT_TAKEN" || res.reason === "BAD_SLOT")) return loadMeetingDays(T.meetingTaken);
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    const line = join(
+      fill(T.meetingDone, { date: res.label || slot.label, time: res.time || slot.time, receipt: res.receiptNo || "" }),
+      res.parentEmailed ? T.emailedRequest : null
+    );
+    clearVisit();
+    playScene({ mood: "nod", line, choices: doneChoices });
   }
 
   /* ---------- Leaving ---------- */
@@ -556,41 +1135,43 @@
     if (e.persisted) window.location.reload();
   });
 
-  /* ---------- Sound ---------- */
+  /* ---------- Sound ----------
+     Made in the browser by js/sound.js (WebAudio, no files). The button in
+     the corner turns it on and off; the choice is remembered (office_sound).
+     Browsers allow sound only after a tap, so the first choice starts it. */
 
+  const snd = window.OfficeSound;
   let soundOn = false;
 
   function setupSound() {
-    if (!cfg.ambience) return;
-    el.ambience.src = cfg.ambience;
-    el.ambience.volume = cfg.ambienceVolume;
+    if (!snd || !snd.available) return;
     el.sound.classList.add("show");
     soundOn = store.get("sound") !== "off";
+    snd.setEnabled(false);              // nothing plays before the first tap
     el.sound.setAttribute("aria-pressed", String(soundOn));
     el.sound.addEventListener("click", () => {
       soundOn = !soundOn;
       store.set("sound", soundOn ? "on" : "off");
       el.sound.setAttribute("aria-pressed", String(soundOn));
-      if (soundOn) el.ambience.play().catch(() => {});
-      else el.ambience.pause();
+      snd.setEnabled(soundOn);
+      if (soundOn) snd.tap();
     });
   }
 
-  // Browsers allow audio only after a tap, so the first choice starts the room's sound.
   function startAmbience() {
-    if (!cfg.ambience || !soundOn || !el.ambience.paused) return;
-    el.ambience.play().catch(() => {});
+    if (!snd || !soundOn) return;
+    snd.setEnabled(true);
   }
 
   function fadeAmbience() {
-    if (el.ambience.paused) return;
-    const start = el.ambience.volume;
-    let n = 0;
-    const t = setInterval(() => {
-      n++;
-      el.ambience.volume = Math.max(0, start * (1 - n / 14));
-      if (n >= 14) { clearInterval(t); el.ambience.pause(); }
-    }, 90);
+    if (snd) snd.stop(1.4);
+  }
+
+  function sfx(kind, back) {
+    if (!snd || !soundOn) return;
+    if (kind === "tap") snd.tap(back);
+    else if (kind === "rustle") snd.rustle();
+    else if (kind === "stamp") snd.stamp();
   }
 
   /* ---------- Dust in the air ---------- */

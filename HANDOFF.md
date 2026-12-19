@@ -1,6 +1,6 @@
 # School Office handoff
 
-Last updated: 2026-12-17
+Last updated: 2026-12-19
 
 ## What this is
 
@@ -15,8 +15,16 @@ Core idea: make the school easy to reach without making Bryan directly reachable
 - Blinks: a closed-eyes overlay laid on the current frame, so the paw never jumps.
 - Look up on any choice, nod for confirmations, tea sip after about 24 s idle (tea lift, sip, tea lift), shoo at goodbye (shoo start, shoo), then the room fades and returns to the Wix homepage.
 - Lamp glow breathes slowly (no flicker). Teacup steam. Floating dust.
-- No opening narration. Choices appear on their own: 欠席, 振替, 面談, ご質問, 退室する.
-- Absence path is connected to Wix (2026-12-17): PIN → 「〇〇さんですね」 → real lesson dates (three at a time, もっと先 for more) → reason → nod, 承りました with a receipt number. Needs the Wix setup (separate SETUP.md, kept outside this repo) before it works live. 振替, 面談, ご質問 say 準備中.
+- No opening narration. Choices appear on their own: 登録・ご意見, 欠席, 遅刻・お迎え, 振替, 面談, ご質問, ホームページへ (renamed from 退室する / Leave, which read like leaving the school).
+- 2027 desk (2026-12-19): every errand first finds the student. A PIN that worked is remembered on the device with the first name (`office_pins`), so families type it once; 別の生徒さん enters another PIN, PINを消す clears the device. A remembered PIN that stops working is forgotten and Ambrose asks for the new one.
+- 登録・ご意見: contact email (shown masked when on file; keep or change), brothers and sisters linked by entering their PIN in the same visit (one email per family), then an optional private comment for Bryan (stored on Wix, listed in the digest, never emailed to anyone else).
+- 遅刻・お迎え: today only. Arriving late / late pickup / early pickup, about 10, 20 or 30+ minutes. Saved as urgent and emailed to Bryan at once. No reply is promised.
+- A student without a registered email is asked to register before an absence or note, and can choose あとで.
+- Absence path is connected to Wix (2026-12-17): PIN → 「〇〇さんですね」 → real lesson dates (three at a time, もっと先 for more) → reason → nod, 承りました with a receipt number. Needs the Wix setup (separate SETUP.md, kept outside this repo) before it works live.
+- 振替 (2026-12-19): Bryan's guidelines in two lines (次へ between), then a request: missed lesson (or 以前のレッスン), preference (土曜の午前 / 平日 / どちらでも), optional note. Saved as type "reschedule", in the digest; the family gets a "received" email. Bryan arranges it later.
+- 面談 (2026-12-19): 30-minute requested slots. Saturday 11:00 to 14:30 starts, Sunday 10:00 to 11:30 and 13:00 to 15:30 starts, 5th week included, at least 24 hours ahead, listed up to 26 weeks. A requested slot is hidden from other families. The family gets a "received" email; Bryan confirms by email later. Holidays and closures are not known to the office: Bryan declines those by email.
+- ご質問 (2026-12-19): お休みの日, 宿題, 持ち物, PINのこと, アプリの準備 (answers are PLACEHOLDERS in scenes.js until copied from the Booha World help page), and 先生に伝える: a private note to Bryan for anything else, including leaving the school or a complaint.
+- Sound (2026-12-19): js/sound.js makes everything with WebAudio, no files. Quiet D minor pad, room tone, library clock, occasional chimes; pen tap for choices, lower tap for 戻る, paper rustle when a form opens, stamp when Ambrose nods. Starts after the first tap; the corner button turns it off and is remembered (office_sound).
 - Portrait layout: choices in two columns.
 - Browser storage keys use the prefix `office_` (shared GitHub Pages origin with Booha).
 
@@ -45,9 +53,10 @@ Unused and safe to delete: `assets/placeholder/`, `ambrose-writing-a.webp`, `amb
 ## Decisions
 
 - Parents identify with the student's **Booha Adventure PIN**. All students, adults included, use the app; parents should know their child's PIN.
-- Only the **first name** is shown in the office. Full names and emails stay on Wix.
-- The page stays on GitHub Pages; Wix is the backend. Nothing private is ever stored in this repo or in browser storage.
-- No free-text messages. Tap-only.
+- Only the **first name** is shown in the office. Full names and emails stay on Wix; the office shows an email only masked (ta•••@gmail.com).
+- The page stays on GitHub Pages; Wix is the backend. Nothing private is ever stored in this repo. Browser storage holds only remembered PINs with first names (decided 2026-12-19 so families type the PIN once).
+- Tap-only, except the email box and the optional private comment (800 characters).
+- 2027 restart: new PINs active Monday 2026-12-28, same PIN for Booha and the office. Each family gets two PIN cards with the New Year letter. Registration deadline 2027-01-10; the digest lists who hasn't registered.
 - Bryan never replies to direct emails. Automatic emails use a reply-to address that only auto-answers with a link back to the office.
 
 ## Absence backend on Wix (Velo): written 2026-12-17, not yet installed on Wix
@@ -62,9 +71,10 @@ Unused and safe to delete: `assets/placeholder/`, `ambrose-writing-a.webp`, `amb
 
 ### How it works
 
-- Office calls two Wix HTTP functions: `officeIdentify` { pin } and `officeAbsence` { pin, requestId, lessonDate, reason }. Base URL is `officeApi` in `js/config.js`.
+- Office calls Wix HTTP functions: `officeIdentify` { pin }, `officeAbsence` { pin, requestId, lessonDate, reason }, `officeRegister` { pin, email, withPin? }, `officeComment` { pin, requestId, text }, `officeNote` { pin, requestId, kind, minutes }, `officeReschedule` { pin, requestId, lessonDate, preference, text? }, `officeMeetingSlots` { pin }, `officeMeeting` { pin, requestId, date, time, text? }. Base URL is `officeApi` in `js/config.js`.
+- Morning digest (7:00): today's absences, drop-off/pickup notes, new comments, registration count and who's missing, absences in the next 7 days, and 4-week trends (by class, reason, repeat absences).
 - Backend file `schoolOffice.js` is plain `.js`, so no Wix page can call it. It never touches Booha game tokens, so reporting an absence can't log a child out.
-- The PIN lives only in memory during the visit and is cleared on the way back to the menu.
+- Remembered PINs are in browser storage (`office_pins`); everything else about the visit lives in memory and is cleared on the way back to the menu.
 - Wrong PINs: 5 per connection or 30 in total per 15 minutes, logged in OfficeAttempts. A PIN shared by two students is refused.
 - Reasons: sick, family, school, other (体調不良, 家庭の用事, 学校行事, その他).
 - Bryan is emailed right away only for absences for today reported after the 7:00 digest. Everything else is in the 7:00 本日の欠席 digest, which goes out even on days with none.

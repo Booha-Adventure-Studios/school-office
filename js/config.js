@@ -4,7 +4,7 @@ window.OFFICE_CONFIG = {
   // Where the page goes after Ambrose shoos the visitor away.
   homeUrl: "https://www.bryanharper.tokyo/",
 
-  // Wix HTTP functions for the absence desk (officeIdentify, officeAbsence).
+  // Wix HTTP functions the desk calls (see wix-2027/http-functions-ADD.js).
   officeApi: "https://www.bryanharper.tokyo/_functions",
   officeApiTimeoutMs: 15000,
 
@@ -73,9 +73,7 @@ window.OFFICE_CONFIG = {
   typeMsPerChar: 55,
   shooMs: 1700,
 
-  // Ambient sound. Starts only after the visitor's first tap (browser rule).
-  ambience: "",                 // e.g. "assets/audio/library.mp3"
-  ambienceVolume: 0.45,
+  // Sound is made in the browser by js/sound.js; it starts after the first tap.
 
   // Browser storage keys use this prefix so they never mix with Booha saves.
   storagePrefix: "office_"

@@ -12,6 +12,8 @@
 html, body {
   margin: 0;
   height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background: var(--night);
   color: var(--ink);
   overflow: hidden;
@@ -217,6 +219,7 @@ html, body {
   border-color: rgba(239, 230, 214, .18);
   color: var(--ink-dim);
 }
+a.choice { text-decoration: none; }   /* link choices (open a page in a new tab) */
 
 /* PIN entry at the absence desk */
 .pinForm {
@@ -254,6 +257,31 @@ html, body {
   padding: .3em .2em;
   outline: none;
 }
+/* Email and comment boxes use the same field, wider */
+.pinForm.wide .pinField { grid-column: 1 / -1; flex-basis: 100%; box-sizing: border-box; justify-content: center; }
+.pinForm.wide .pinField input {
+  width: min(22em, 60vw);
+  letter-spacing: .02em;
+  text-align: left;
+  text-transform: none;
+}
+.pinField.note { align-items: flex-start; }
+.pinField textarea {
+  appearance: none;
+  width: min(26em, 64vw);
+  min-height: 5.5em;
+  resize: vertical;
+  border: 0;
+  border-bottom: 1px solid rgba(242, 201, 122, .35);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1em;
+  line-height: 1.6;
+  padding: .3em .2em;
+  outline: none;
+}
+
 
 /* ---------- Sound toggle ---------- */
 
@@ -310,8 +338,33 @@ html, body {
   .choice { padding: .55em .8em .5em; }
   .choice.leave { grid-column: 1 / -1; }
   .pinField { grid-column: 1 / -1; justify-content: center; }
-  .pinField input { font-size: 16px; }   /* 16px stops iPhone zooming in */
+  .pinField input, .pinField textarea { font-size: 16px; }   /* 16px stops iPhone zooming in */
+  .pinForm.wide .pinField input, .pinField textarea { width: 100%; }
+  .pinForm.wide .pinField { flex-direction: column; align-items: stretch; }
   .pinForm .choice.leave { grid-column: auto; }   /* 次へ and 戻る side by side */
+}
+
+/* ---------- Small phones held upright ---------- */
+
+@media (orientation: portrait) and (max-height: 700px) {
+  #ui { gap: 1.6vh; padding-bottom: calc(env(safe-area-inset-bottom) + 2.5vh); }
+  #lineJa { font-size: 16px; line-height: 1.55; }
+  .choice { font-size: 14px; padding: .45em .6em .4em; }
+  #choices { gap: 8px; }
+}
+
+/* ---------- Phones held sideways ---------- */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #ui { gap: 1.2vh; padding: 0 4vw calc(env(safe-area-inset-bottom) + 2vh); }
+  #line { max-width: 40em; }
+  #lineJa { font-size: 15px; line-height: 1.5; }
+  #lineEn { font-size: 12px; margin-top: .15em; }
+  #choices { gap: 6px 8px; max-width: 60em; }
+  .choice { font-size: 13px; padding: .4em .8em .35em; }
+  .pinField { font-size: 14px; }
+  .pinField input, .pinField textarea { font-size: 16px; }   /* 16px stops iPhone zooming in */
+  .pinField textarea { min-height: 3.2em; }
 }
 
 /* ---------- Reduced motion ---------- */
