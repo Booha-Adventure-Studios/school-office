@@ -609,6 +609,8 @@
     visit.student = {
       name: res.firstName || "",
       registered: res.registered === true,
+      // Older backend sends no "verified": treat as confirmed.
+      verified: res.verified !== false,
       emailHint: res.emailHint || "",
       lessons: Array.isArray(res.lessons) ? res.lessons : []
     };
@@ -774,6 +776,18 @@
   function contactScene() {
     const s = visit.student;
     if (!s.registered) return askEmail(fill(T.askEmailFor, { name: s.name }), askSiblings);
+    if (!s.verified) {
+      return playScene({
+        mood: "lookup",
+        line: fill(T.contactUnverified, { name: s.name, email: s.emailHint }),
+        choices: [
+          { ja: T.resendVerify.ja, en: T.resendVerify.en, action: resendVerify },
+          { ja: T.keepEmail.ja, en: T.keepEmail.en, action: askSiblings },
+          { ja: T.changeEmail.ja, en: T.changeEmail.en, action: () => askEmail(T.askNewEmail, askSiblings) },
+          backToMenu
+        ]
+      });
+    }
     playScene({
       mood: "lookup",
       line: fill(T.contactOnFile, { name: s.name, email: s.emailHint }),
@@ -824,17 +838,97 @@
       return playScene(sorryScene(T.offline));
     }
     visit.student.registered = true;
+    visit.student.verified = res.verified !== false;
     visit.student.emailHint = res.emailHint || "";
     visit.typedEmail = "";
     const sibs = Array.isArray(res.siblings) ? res.siblings.filter(Boolean) : [];
     const line = join(
       T.emailSaved,
-      sibs.length ? fill(T.siblingsUpdated, { names: sibs.map((n) => fill(T.studentName, { name: n }).ja).join("、") }) : null
+      sibs.length ? fill(T.siblingsUpdated, { names: sibs.map((n) => fill(T.studentName, { name: n }).ja).join("、") }) : null,
+      verifyLine(res.verifySent)
     );
     const then = visit.afterEmail || askSiblings;
+    // The confirmation email needs reading: wait for a tap before moving on.
+    if (verifyLine(res.verifySent)) {
+      return playScene({ mood: "nod", line, choices: [{ ja: T.pinNext.ja, en: T.pinNext.en, action: () => then() }] });
+    }
     await playScene({ mood: "nod", line });
     await wait(600);
     then();
+  }
+
+  // What Ambrose says about the confirmation email the office just handled.
+  function verifyLine(kind) {
+    if (kind === "sent") return join(T.verifySent, T.verifySpam);
+    if (kind === "pending") return T.verifyPending;
+    if (kind === "limited") return T.verifyLimited;
+    if (kind === "failed") return T.verifyFailed;
+    return null;
+  }
+
+  async function resendVerify() {
+    await working(T.writing);
+    let res;
+    try {
+      res = await api("officeResendVerify", { pin: visit.pin });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: resendVerify }
+      ]));
+    }
+    if (!res || !res.ok) {
+      if (commonFailure(res)) return;
+      clearVisit();
+      return playScene(sorryScene(T.offline));
+    }
+    const line = res.verified ? T.alreadyVerified : (verifyLine(res.verifySent) || T.verifyFailed);
+    clearVisit();
+    playScene({ mood: "nod", line, choices: doneChoices });
+  }
+
+  /* ----- The link in the confirmation email -----
+     The email opens this page with #confirm=<code>. The code is read once and
+     removed from the address bar; nothing is confirmed until the parent taps
+     確認する, so mail scanners that open links can't confirm anything. */
+
+  function takeConfirmCode() {
+    const hash = window.location.hash || "";
+    if (hash.indexOf("#confirm=") !== 0) return null;
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) { /* keep going */ }
+    const code = hash.slice("#confirm=".length);
+    return /^[A-Za-z0-9_-]{40,64}$/.test(code) ? code : "";
+  }
+
+  function confirmScene(code) {
+    if (!code) return { mood: "lookup", line: T.confirmBad, choices: doneChoices };
+    return {
+      mood: "lookup",
+      line: T.confirmIntro,
+      choices: [
+        { ja: T.confirmButton.ja, en: T.confirmButton.en, action: () => confirmEmail(code) },
+        backToMenu
+      ]
+    };
+  }
+
+  async function confirmEmail(code) {
+    await working(T.checking);
+    let res;
+    try {
+      res = await api("officeConfirmEmail", { code });
+    } catch (e) {
+      return playScene(sorryScene(T.offline, [
+        { ja: T.retry.ja, en: T.retry.en, action: () => confirmEmail(code) }
+      ]));
+    }
+    const reason = res && res.reason;
+    const line = res && res.ok ? T.confirmDone
+      : reason === "EXPIRED" ? T.confirmExpired
+      : reason === "OLD_LINK" ? T.confirmOld
+      : reason === "BAD_LINK" ? T.confirmBad
+      : null;
+    if (!line) return playScene(sorryScene(T.offline));
+    playScene({ mood: res.ok ? "nod" : "lookup", line, choices: doneChoices });
   }
 
   function askSiblings(again) {
@@ -877,7 +971,15 @@
       return playScene(sorryScene(T.offline));
     }
     rememberStudent(sibPin, res.firstName);
-    await playScene({ mood: "nod", line: fill(T.siblingLinked, { name: res.firstName || "" }) });
+    const linked = fill(T.siblingLinked, { name: res.firstName || "" });
+    if (res.verifySent === "sent") {
+      return playScene({
+        mood: "nod",
+        line: join(linked, verifyLine("sent")),
+        choices: [{ ja: T.pinNext.ja, en: T.pinNext.en, action: () => askSiblings(true) }]
+      });
+    }
+    await playScene({ mood: "nod", line: linked });
     await wait(500);
     askSiblings(true);
   }
@@ -1244,11 +1346,12 @@
     await wait(150);
     el.curtain.classList.add("open");
     await wait(introMs + (returning ? 0 : 400) - 600);
-    playScene(data.start);
+    playScene(confirmCode !== null ? confirmScene(confirmCode) : data.start);
   }
 
   /* ---------- Go ---------- */
 
+  const confirmCode = takeConfirmCode();
   placeWorld();
   setupSound();
   startDust();

@@ -234,6 +234,22 @@ window.OFFICE_TEXT = {
   sameStudent:  { ja: "それは{name}さんのPINです。ほかのお子さんのPINをどうぞ。", en: "That's {name}'s PIN. The other child's, please." },
   siblingLinked:{ ja: "{name}さんも同じご連絡先で登録しました。", en: "{name} is registered with the same contact." },
 
+  // Confirming the email from the inbox
+  verifySent:   { ja: "確認のメールをお送りしました。メールの「メールアドレスを確認する」から、確認をお願いします。", en: "I've sent a confirmation email. Please open it and tap the button inside." },
+  verifySpam:   { ja: "届かないときは、迷惑メールのフォルダもご覧ください。", en: "If it doesn't arrive, please check the spam folder." },
+  verifyPending:{ ja: "確認のメールは、さきほどお送りしています。そちらからお願いします。", en: "A confirmation email went out a moment ago. Please use that one." },
+  verifyLimited:{ ja: "確認のメールは少し前にお送りしています。届かない場合は、しばらくしてからもう一度どうぞ。", en: "I sent one a little while ago. If it doesn't arrive, please try again later." },
+  verifyFailed: { ja: "確認のメールをうまくお送りできませんでした。あとで「はじめに・ご登録」から、もう一度お送りできます。", en: "I couldn't send the confirmation email. You can send it again later from \"Start here: register\"." },
+  contactUnverified: { ja: "{name}さんのご連絡先は {email} です。メールでの確認がまだ済んでいません。", en: "{name}'s contact email is {email}. It hasn't been confirmed by email yet." },
+  resendVerify: { ja: "確認メールをもう一度送る", en: "Send the confirmation again" },
+  alreadyVerified: { ja: "このアドレスは、もう確認が済んでいます。", en: "That address is already confirmed." },
+  confirmIntro: { ja: "メールアドレスの確認ですね。下の「確認する」を押してください。", en: "Confirming your email address. Please tap the button below." },
+  confirmButton:{ ja: "確認する", en: "Confirm" },
+  confirmDone:  { ja: "確認できました。ありがとうございます。これでご連絡先の登録は完了です。", en: "Confirmed. Thank you. Your contact details are complete." },
+  confirmOld:   { ja: "このリンクは、もう使えません。新しい確認メールが届いている場合は、そちらからどうぞ。", en: "This link no longer works. If a newer email arrived, please use that one." },
+  confirmExpired: { ja: "このリンクは期限が切れています。「はじめに・ご登録」から、確認メールをもう一度お送りできます。", en: "This link has expired. You can send a new one from \"Start here: register\"." },
+  confirmBad:   { ja: "このリンクは読み取れませんでした。メールのボタンから、もう一度開いてください。", en: "I couldn't read this link. Please open it again from the button in the email." },
+
   // Private comments
   commentAsk:   { ja: "ブライアン先生へのご意見やご要望があれば、どうぞ。先生だけが読みます。", en: "Any comments or requests for Bryan? Only he reads them." },
   commentLabel: { ja: "ご意見", en: "Comment" },

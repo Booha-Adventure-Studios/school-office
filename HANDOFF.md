@@ -26,6 +26,7 @@ Core idea: make the school easy to reach without making Bryan directly reachable
 - ご質問 (2026-12-19): お休みの日, 宿題, 持ち物, PINのこと, アプリの準備 (answers are PLACEHOLDERS in scenes.js until copied from the Booha World help page), and 先生に伝える: a private note to Bryan for anything else, including leaving the school or a complaint.
 - Sound (2026-12-19): js/sound.js makes everything with WebAudio, no files. Quiet D minor pad, room tone, library clock, occasional chimes; pen tap for choices, lower tap for 戻る, paper rustle when a form opens, stamp when Ambrose nods. Starts after the first tap; the corner button turns it off and is remembered (office_sound).
 - Portrait layout: choices in two columns.
+- Inbox confirmation (2026-12-21, needs the matching Wix backend): after registering, Ambrose says a confirmation email was sent and waits for 次へ. The email links to this page with `#confirm=<code>`; the page reads the code once, removes it from the address bar, and confirms only when the parent taps 確認する (mail scanners that open links can't confirm). 登録・ご意見 shows an unconfirmed address with 確認メールをもう一度送る. A backend that doesn't send `verified` is treated as confirmed, so this page is safe to publish first.
 - Browser storage keys use the prefix `office_` (shared GitHub Pages origin with Booha).
 
 ## Files
@@ -71,7 +72,7 @@ Unused and safe to delete: `assets/placeholder/`, `ambrose-writing-a.webp`, `amb
 
 ### How it works
 
-- Office calls Wix HTTP functions: `officeIdentify` { pin }, `officeAbsence` { pin, requestId, lessonDate, reason }, `officeRegister` { pin, email, withPin? }, `officeComment` { pin, requestId, text }, `officeNote` { pin, requestId, kind, minutes }, `officeReschedule` { pin, requestId, lessonDate, preference, text? }, `officeMeetingSlots` { pin }, `officeMeeting` { pin, requestId, date, time, text? }. Base URL is `officeApi` in `js/config.js`.
+- Office calls Wix HTTP functions: `officeIdentify` { pin }, `officeAbsence` { pin, requestId, lessonDate, reason }, `officeRegister` { pin, email, withPin? }, `officeComment` { pin, requestId, text }, `officeNote` { pin, requestId, kind, minutes }, `officeReschedule` { pin, requestId, lessonDate, preference, text? }, `officeMeetingSlots` { pin }, `officeMeeting` { pin, requestId, date, time, text? }, `officeResendVerify` { pin }, `officeConfirmEmail` { code }. Base URL is `officeApi` in `js/config.js`.
 - Morning digest (7:00): today's absences, drop-off/pickup notes, new comments, registration count and who's missing, absences in the next 7 days, and 4-week trends (by class, reason, repeat absences).
 - Backend file `schoolOffice.js` is plain `.js`, so no Wix page can call it. It never touches Booha game tokens, so reporting an absence can't log a child out.
 - Remembered PINs are in browser storage (`office_pins`); everything else about the visit lives in memory and is cleared on the way back to the menu.
