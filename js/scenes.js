@@ -237,6 +237,7 @@ window.OFFICE_TEXT = {
   // Confirming the email from the inbox
   verifySent:   { ja: "確認のメールをお送りしました。メールの「メールアドレスを確認する」から、確認をお願いします。", en: "I've sent a confirmation email. Please open it and tap the button inside." },
   verifySpam:   { ja: "届かないときは、迷惑メールのフォルダもご覧ください。", en: "If it doesn't arrive, please check the spam folder." },
+  verifyFrom:   { ja: "確認メールは bryans.english@wixsiteautomations.com から届きます。携帯会社のメールをお使いで届かない場合は、このアドレスからのメールを受信できるよう設定してください。", en: "The email comes from bryans.english@wixsiteautomations.com. If you use phone-carrier mail and it doesn't arrive, please allow mail from that address." },
   verifyPending:{ ja: "確認のメールは、さきほどお送りしています。そちらからお願いします。", en: "A confirmation email went out a moment ago. Please use that one." },
   verifyLimited:{ ja: "確認のメールは少し前にお送りしています。届かない場合は、しばらくしてからもう一度どうぞ。", en: "I sent one a little while ago. If it doesn't arrive, please try again later." },
   verifyFailed: { ja: "確認のメールをうまくお送りできませんでした。あとで「はじめに・ご登録」から、もう一度お送りできます。", en: "I couldn't send the confirmation email. You can send it again later from \"Start here: register\"." },

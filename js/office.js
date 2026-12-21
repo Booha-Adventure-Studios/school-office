@@ -859,7 +859,7 @@
 
   // What Ambrose says about the confirmation email the office just handled.
   function verifyLine(kind) {
-    if (kind === "sent") return join(T.verifySent, T.verifySpam);
+    if (kind === "sent") return join(T.verifySent, T.verifySpam, T.verifyFrom);
     if (kind === "pending") return T.verifyPending;
     if (kind === "limited") return T.verifyLimited;
     if (kind === "failed") return T.verifyFailed;
