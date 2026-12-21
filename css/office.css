@@ -355,14 +355,59 @@ a.choice { text-decoration: none; }   /* link choices (open a page in a new tab)
   .pinForm .choice.leave { grid-column: auto; }   /* 次へ and 戻る side by side */
 }
 
-/* ---------- Small phones held upright ---------- */
+/* ---------- Phone sizes ----------
+   Sized from the screen width, so text and buttons stay big even when a phone
+   shows the page as a 980px "desktop site". Same test as phoneQuery in office.js. */
 
-@media (orientation: portrait) and (max-height: 700px) {
-  #ui { gap: 1.6vh; padding-bottom: calc(env(safe-area-inset-bottom) + 2.5vh); }
-  #lineJa { font-size: 16px; line-height: 1.55; }
-  .choice { font-size: 14px; padding: .45em .6em .4em; }
+@media (orientation: portrait) and (max-aspect-ratio: 5/8),
+       (orientation: portrait) and (max-width: 600px) {
+  #ui { padding: 0 5vw calc(env(safe-area-inset-bottom) + 4vh); gap: 2.6vh; }
+  #line { max-width: none; }
+  #lineJa { font-size: max(17px, 5.2vw); line-height: 1.6; letter-spacing: .03em; }
+  #lineEn { font-size: max(14px, 3.8vw); }
+  #choices { width: 100%; max-width: none; gap: 2.6vw; }
+  .choice {
+    font-size: max(17px, 5vw);
+    min-height: max(56px, 15vw);
+    padding: .45em .5em .4em;
+    justify-content: center;
+    border-radius: 4px;
+    border-color: rgba(242, 201, 122, .5);
+    background: rgba(12, 9, 6, .72);
+  }
+  .choice small { font-size: .76em; margin-top: .15em; }
+  .choice span { word-break: keep-all; }   /* はじめに・ / ご登録, not ご登 / 録 */
+  .pinField {
+    font-size: max(16px, 4.6vw);
+    min-height: max(56px, 15vw);
+    padding: .25em .7em .25em 1em;
+    border-radius: 4px;
+    border-color: rgba(242, 201, 122, .5);
+    background: rgba(12, 9, 6, .72);
+  }
+  .pinField input { flex: 1; min-width: 0; width: auto; font-size: max(16px, 5.4vw); }
+  .pinForm.wide .pinField input { font-size: max(16px, 4.6vw); }
+  .pinField textarea { font-size: max(16px, 4.4vw); }
+  #sound { width: max(40px, 11vw); height: max(40px, 11vw); }
+  #sound .icon { font-size: max(18px, 5vw); }
+}
+
+/* Short phones (iPhone SE and similar) */
+@media (orientation: portrait) and (max-width: 600px) and (max-height: 640px) {
+  #ui { gap: 1.8vh; padding-bottom: calc(env(safe-area-inset-bottom) + 2.5vh); }
+  #lineJa { font-size: 17px; line-height: 1.5; }
+  .choice { font-size: 16px; min-height: 50px; }
   #choices { gap: 8px; }
 }
+
+/* While typing: the scene is squeezed above the keyboard (office.js), so tighten up */
+.kb #ui { gap: 1.4vh; padding-bottom: 10px; }
+.kb #lineJa { line-height: 1.45; }
+.kb #lineEn { margin-top: .15em; }
+.kb .choice { min-height: 0; padding-top: .35em; padding-bottom: .3em; }
+.kb .pinField { min-height: 0; }
+.kb .pinField textarea { min-height: 3.2em; }
+.kb #sound { display: none; }
 
 /* ---------- Phones held sideways ---------- */
 

@@ -20,7 +20,8 @@
     lineEn: $("lineEn"),
     choices: $("choices"),
     sound: $("sound"),
-    curtain: $("curtain")
+    curtain: $("curtain"),
+    stage: $("stage")
   };
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,25 +66,78 @@
   let introStart = 0;
   let introMs = 0;
   let arrivedAt = 0;
+  let settled = null;            // the framing the camera is gliding toward
+  let keyboardOpen = false;
+
+  /* ---------- Phone keyboard ----------
+     On phones the keyboard slides over the bottom of the page, where the
+     question and the PIN box are. While someone is typing, fit the whole
+     scene into the part of the screen the keyboard leaves visible. */
+
+  const vv = window.visualViewport;
+  const typingIn = () => {
+    const a = document.activeElement;
+    return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
+  };
+
+  function fitToKeyboard() {
+    if (!vv) return;
+    const open = typingIn() && vv.height < innerHeight * 0.85;
+    const st = el.stage.style;
+    if (open) {
+      Object.assign(st, {
+        top: vv.offsetTop + "px", left: vv.offsetLeft + "px",
+        width: vv.width + "px", height: vv.height + "px",
+        right: "auto", bottom: "auto"
+      });
+    } else if (keyboardOpen) {
+      st.top = st.left = st.width = st.height = st.right = st.bottom = "";
+      if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+    }
+    keyboardOpen = open;
+    document.documentElement.classList.toggle("kb", open);
+  }
+
+  if (vv) {
+    vv.addEventListener("resize", fitToKeyboard);
+    vv.addEventListener("scroll", fitToKeyboard);
+    document.addEventListener("focusin", () => setTimeout(fitToKeyboard, 60));
+    document.addEventListener("focusout", () => setTimeout(fitToKeyboard, 60));
+  }
 
   const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
+  // Phones held upright. Some phones show the page as a 980px "desktop site";
+  // the shape of the screen still says it is a phone. Same test as office.css.
+  const phoneQuery = window.matchMedia(
+    "(orientation: portrait) and (max-aspect-ratio: 5/8), (orientation: portrait) and (max-width: 600px)");
+
+  // The part of the screen we can draw on: smaller while the keyboard is open.
+  const viewSize = () => ({ vw: el.stage.clientWidth || innerWidth, vh: el.stage.clientHeight || innerHeight });
+
   function startView() {
-    const vw = innerWidth, vh = innerHeight;
+    const { vw, vh } = viewSize();
     const W = cfg.world.width, H = cfg.world.height;
     return { s: Math.max(vw / W, vh / H), cx: W / 2, cy: H / 2 };
   }
 
   function endView() {
-    const vw = innerWidth, vh = innerHeight;
+    const { vw, vh } = viewSize();
     const f = cfg.frame;
     const W = cfg.world.width, H = cfg.world.height;
+    // Keyboard open: a smaller Ambrose near the top, the words and box under him.
+    if (keyboardOpen) {
+      const cover = Math.max(vw / W, vh / H);
+      const poseW = Math.min(vw * 0.7, vh * 0.3 * cfg.pose.w / cfg.pose.h);
+      const s = Math.max(cover, poseW / cfg.pose.w);
+      return { s, cx: cfg.focus.x, cy: cfg.focus.y + (0.5 - 0.2) * vh / s };
+    }
     // Phones held upright, and short landscape screens: the words and buttons
     // fill the bottom, so show all of Ambrose in the top part of the screen.
     if (vh > vw || vh < 500) {
       const cover = Math.max(vw / W, vh / H);
       const s = vh > vw
-        ? Math.max(cover, Math.min(vw * 0.82, 440) / cfg.pose.w)
+        ? Math.max(cover, (phoneQuery.matches ? vw * 0.82 : Math.min(vw * 0.82, 440)) / cfg.pose.w)
         : Math.max(cover, (vh * 0.42) / cfg.pose.h);
       const faceAt = vh > vw ? 0.3 : 0.32;       // face this far down the screen
       return { s, cx: cfg.focus.x, cy: cfg.focus.y + (0.5 - faceAt) * vh / s };
@@ -99,7 +153,7 @@
   }
 
   function applyCamera(s, cx, cy) {
-    const vw = innerWidth, vh = innerHeight;
+    const { vw, vh } = viewSize();
     const W = cfg.world.width, H = cfg.world.height;
     let tx = vw / 2 - cx * s;
     let ty = vh / 2 - cy * s;
@@ -123,12 +177,16 @@
       applyCamera(s, a.cx + (b.cx - a.cx) * k, a.cy + (b.cy - a.cy) * k);
       if (t >= 1) { camPhase = "arrived"; arrivedAt = now; }
     } else {
+      // Glide to a new framing (keyboard opening, phone turned) instead of jumping
+      if (!settled || reducedMotion) settled = { ...b };
+      else for (const k of ["s", "cx", "cy"]) settled[k] += (b[k] - settled[k]) * 0.14;
+      const v = settled;
       const t = (now - arrivedAt) / 1000;
       const d = reducedMotion ? 0 : 1;
-      const s = b.s * (1 + d * cfg.camera.driftScale * (0.5 - 0.5 * Math.cos(t * 2 * Math.PI / 20)));
+      const s = v.s * (1 + d * cfg.camera.driftScale * (0.5 - 0.5 * Math.cos(t * 2 * Math.PI / 20)));
       const dx = d * cfg.camera.driftPx * Math.sin(t * 2 * Math.PI / 26);
       const dy = d * cfg.camera.driftPx * 0.6 * Math.sin(t * 2 * Math.PI / 31);
-      applyCamera(s, b.cx + dx, b.cy + dy);
+      applyCamera(s, v.cx + dx, v.cy + dy);
     }
     requestAnimationFrame(cameraFrame);
   }
