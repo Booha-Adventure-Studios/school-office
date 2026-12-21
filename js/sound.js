@@ -1,5 +1,5 @@
 /* School Office sound, made in the browser with WebAudio (no audio files).
-   - Room: a slow, warm chord, faint room tone, a quiet library clock, and a
+   - Room: a slow, warm chord, a quiet library clock, and a
      few soft chime notes now and then.
    - Taps: a pen tap on the desk for choices, a lower one for 戻る, a paper
      rustle when a form opens, and a rubber stamp when Ambrose nods.
@@ -17,7 +17,6 @@
   let chordTimer = null;
   let clockTimer = null;
   let running = false;
-  let noiseBuf = null;
 
   const LEVEL = { master: 0.9, room: 0.85, fx: 0.7 };
 
@@ -48,26 +47,10 @@
     fxBus.gain.value = LEVEL.fx;
     fxBus.connect(master);
 
-    // Two seconds of brown noise, looped for the room tone.
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < d.length; i++) {
-      const w = Math.random() * 2 - 1;
-      last = (last + 0.02 * w) / 1.02;
-      d[i] = last * 3.5;
-    }
     return true;
   }
 
   const now = () => ctx.currentTime;
-
-  function noiseSource(loop) {
-    const s = ctx.createBufferSource();
-    s.buffer = noiseBuf;
-    s.loop = !!loop;
-    return s;
-  }
 
   // White-ish noise for short taps (brown noise is too dull for a pen).
   function whiteBurst(ms) {
@@ -82,51 +65,50 @@
 
   /* ---------- The room ---------- */
 
-  let voices = [];
+  let padFilter = null;
+  let pad = null;        // the chord now sounding: { gain, oscs }
   let chordIdx = 0;
   let echo = null;
 
+  // One chord: two slightly detuned triangles per note, faded in.
+  // Chords never slide in pitch (a slide sounded like an engine revving);
+  // the old one fades out while the new one fades in.
+  function playChord(freqs, fadeIn) {
+    const t = now();
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.25, t + fadeIn);
+    gain.connect(padFilter);
+    const oscs = [];
+    freqs.forEach((f) => [-3, 3].forEach((cents) => {
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = f;
+      o.detune.value = cents;
+      o.connect(gain);
+      o.start(t);
+      oscs.push(o);
+    }));
+    if (pad) {
+      const old = pad;
+      old.gain.gain.cancelScheduledValues(t);
+      old.gain.gain.setValueAtTime(old.gain.gain.value, t);
+      old.gain.gain.linearRampToValueAtTime(0, t + fadeIn);
+      old.oscs.forEach((o) => o.stop(t + fadeIn + 0.1));
+    }
+    pad = { gain, oscs };
+  }
+
   function buildRoom() {
-    // Warm pad: two slightly detuned triangles per note, through a slow filter.
-    const padFilter = ctx.createBiquadFilter();
+    // Warm pad through a steady low-pass (no sweeping: that also sounded like revving).
+    padFilter = ctx.createBiquadFilter();
     padFilter.type = "lowpass";
-    padFilter.frequency.value = 850;
-    padFilter.Q.value = 0.4;
-    const lfo = ctx.createOscillator();
-    const lfoAmt = ctx.createGain();
-    lfo.frequency.value = 0.045;
-    lfoAmt.gain.value = 260;
-    lfo.connect(lfoAmt).connect(padFilter.frequency);
-    lfo.start();
+    padFilter.frequency.value = 800;
+    padFilter.Q.value = 0.3;
     const padGain = ctx.createGain();
-    padGain.gain.value = 0.14;   // laptop and iMac speakers barely play low notes, so the pad needs room
+    padGain.gain.value = 0.11;
     padFilter.connect(padGain).connect(roomBus);
-
-    voices = CHORDS[0].map((f) => {
-      const g = ctx.createGain();
-      g.gain.value = 0.25;
-      g.connect(padFilter);
-      const pair = [-4, 4].map((cents) => {
-        const o = ctx.createOscillator();
-        o.type = "triangle";
-        o.frequency.value = f;
-        o.detune.value = cents;
-        o.connect(g);
-        o.start();
-        return o;
-      });
-      return pair;
-    });
-
-    // Room tone: low, quiet air.
-    const air = noiseSource(true);
-    const airLp = ctx.createBiquadFilter();
-    airLp.type = "lowpass";
-    airLp.frequency.value = 320;
-    const airGain = ctx.createGain();
-    airGain.gain.value = 0.05;
-    air.connect(airLp).connect(airGain).connect(roomBus);
-    air.start();
+    playChord(CHORDS[0], 2);
 
     // A soft echo for the chimes, darkened each time round.
     echo = ctx.createDelay(2);
@@ -142,13 +124,10 @@
     dark.connect(wet).connect(roomBus);
   }
 
-  // Each voice glides to the next chord over a few seconds.
+  // Slowly cross-fade to the next chord.
   function nextChord() {
     chordIdx = (chordIdx + 1) % CHORDS.length;
-    const t = now();
-    CHORDS[chordIdx].forEach((f, i) => {
-      voices[i].forEach((o) => o.frequency.setTargetAtTime(f, t, 1.6));
-    });
+    playChord(CHORDS[chordIdx], 4);
     chordTimer = setTimeout(nextChord, 14000 + Math.random() * 6000);
   }
 
@@ -247,7 +226,7 @@
       unlock();
       if (running) return;
       running = true;
-      if (!voices.length) buildRoom();
+      if (!pad) buildRoom();
       roomBus.gain.cancelScheduledValues(now());
       roomBus.gain.setTargetAtTime(LEVEL.room, now(), 1.2);
       clearTimeout(chordTimer); clearTimeout(musicTimer); clearTimeout(clockTimer);
