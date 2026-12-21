@@ -1,5 +1,5 @@
 /* School Office sound, made in the browser with WebAudio (no audio files).
-   - Room: a slow, warm chord, a quiet library clock, and a
+   - Room: slow, soft electric piano (struck, never held), a quiet library clock, and a
      few soft chime notes now and then.
    - Taps: a pen tap on the desk for choices, a lower one for 戻る, a paper
      rustle when a form opens, and a rubber stamp when Ambrose nods.
@@ -65,51 +65,49 @@
 
   /* ---------- The room ---------- */
 
-  let padFilter = null;
-  let pad = null;        // the chord now sounding: { gain, oscs }
+  let epBus = null;      // electric piano, through a soft low-pass
   let chordIdx = 0;
   let echo = null;
 
-  // One chord: two slightly detuned triangles per note, faded in.
-  // Chords never slide in pitch (a slide sounded like an engine revving);
-  // the old one fades out while the new one fades in.
-  function playChord(freqs, fadeIn) {
-    const t = now();
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.25, t + fadeIn);
-    gain.connect(padFilter);
-    const oscs = [];
-    freqs.forEach((f) => [-3, 3].forEach((cents) => {
-      const o = ctx.createOscillator();
-      o.type = "triangle";
-      o.frequency.value = f;
-      o.detune.value = cents;
-      o.connect(gain);
-      o.start(t);
-      oscs.push(o);
-    }));
-    if (pad) {
-      const old = pad;
-      old.gain.gain.cancelScheduledValues(t);
-      old.gain.gain.setValueAtTime(old.gain.gain.value, t);
-      old.gain.gain.linearRampToValueAtTime(0, t + fadeIn);
-      old.oscs.forEach((o) => o.stop(t + fadeIn + 0.1));
-    }
-    pad = { gain, oscs };
+  // Melody notes that answer each chord (Hz), one per beat after the chord.
+  const ANSWERS = [
+    [440.00, 349.23, 329.63],
+    [349.23, 293.66, 440.00],
+    [466.16, 440.00, 349.23],
+    [329.63, 392.00, 329.63]
+  ];
+  const BEAT = 60 / 45;     // 45 BPM: one beat = 1.33 s
+
+  // A soft Rhodes-style note that rings and fades, like a key struck once
+  // (nothing is held, so it never sounds like an organ).
+  function epNote(freq, t, ring, level) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.setValueAtTime(1100, t);
+    tone.frequency.exponentialRampToValueAtTime(380, t + ring);
+    tone.connect(g).connect(epBus);
+    const body = ctx.createOscillator();
+    body.type = "triangle";
+    body.frequency.value = freq;
+    body.connect(tone);
+    const tine = ctx.createOscillator();   // the bell-like ping of a Rhodes
+    tine.type = "sine";
+    tine.frequency.value = freq * 2;
+    tine.detune.value = 5;
+    const tg = ctx.createGain();
+    tg.gain.value = 0.22;
+    tine.connect(tg).connect(tone);
+    [body, tine].forEach((o) => { o.start(t); o.stop(t + ring + 0.05); });
   }
 
   function buildRoom() {
-    // Warm pad through a steady low-pass (no sweeping: that also sounded like revving).
-    padFilter = ctx.createBiquadFilter();
-    padFilter.type = "lowpass";
-    padFilter.frequency.value = 800;
-    padFilter.Q.value = 0.3;
-    const padGain = ctx.createGain();
-    padGain.gain.value = 0.11;
-    padFilter.connect(padGain).connect(roomBus);
-    playChord(CHORDS[0], 2);
-
+    epBus = ctx.createGain();
+    epBus.gain.value = 1;
+    epBus.connect(roomBus);
     // A soft echo for the chimes, darkened each time round.
     echo = ctx.createDelay(2);
     echo.delayTime.value = 0.42;
@@ -124,11 +122,16 @@
     dark.connect(wet).connect(roomBus);
   }
 
-  // Slowly cross-fade to the next chord.
+  // One bar: the chord, then three single notes, then a rest. Some bars are
+  // only the chord, so the music breathes.
   function nextChord() {
+    const t = now() + 0.05;
+    CHORDS[chordIdx].forEach((f, i) => epNote(f, t, i ? 3.6 : 4.4, i ? 0.05 : 0.07));
+    if (Math.random() < 0.75) {
+      ANSWERS[chordIdx].forEach((f, i) => epNote(f, t + BEAT * (i + 1), 2.4, 0.06));
+    }
     chordIdx = (chordIdx + 1) % CHORDS.length;
-    playChord(CHORDS[chordIdx], 4);
-    chordTimer = setTimeout(nextChord, 14000 + Math.random() * 6000);
+    chordTimer = setTimeout(nextChord, BEAT * 4 * 1000);
   }
 
   function chime() {
@@ -150,7 +153,7 @@
     });
     g.connect(roomBus);
     g.connect(echo);
-    musicTimer = setTimeout(chime, 3000 + Math.random() * 6000);
+    musicTimer = setTimeout(chime, 7000 + Math.random() * 9000);
   }
 
   // Library clock: tick, tock, once a second, barely there.
@@ -226,12 +229,12 @@
       unlock();
       if (running) return;
       running = true;
-      if (!pad) buildRoom();
+      if (!epBus) buildRoom();
       roomBus.gain.cancelScheduledValues(now());
       roomBus.gain.setTargetAtTime(LEVEL.room, now(), 1.2);
       clearTimeout(chordTimer); clearTimeout(musicTimer); clearTimeout(clockTimer);
-      chordTimer = setTimeout(nextChord, 12000);
-      musicTimer = setTimeout(chime, 2500);
+      chordTimer = setTimeout(nextChord, 1500);
+      musicTimer = setTimeout(chime, 9000);
       tick();
     },
 
