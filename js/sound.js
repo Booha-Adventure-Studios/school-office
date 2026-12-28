@@ -1,8 +1,9 @@
 /* School Office sound, made in the browser with WebAudio (no audio files).
-   - Room: a slow old-world waltz in A minor (an original tune, not a copy of
-     any film theme). Mandolin melody, a plucked bass on beat one, soft
-     strummed chords on beats two and three, and the library clock ticking
-     on every beat. Every note is plucked and fades: nothing is held or slides.
+   - Room: a slow old-world waltz in D minor for solo piano (an original tune,
+     not a copy of any film theme), with the library clock ticking on each beat.
+     The whole piece is worked out once, after the first tap, into a single
+     recording that loops. After that the browser only plays it back, so a busy
+     page (camera, typing, new art) can't make it stutter.
    - Taps: a small wooden tap for choices, a lower one for 戻る, a paper
      rustle when a form opens, and a little desk bell when Ambrose nods.
    Browsers allow sound only after a tap, so start() is called from one.
@@ -13,13 +14,10 @@
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null;
   let master = null;     // everything
-  let roomBus = null;    // music and clock (faded on leave / toggled off)
   let fxBus = null;      // taps
-  let echo = null;       // a little room echo for the music
-  let schedTimer = null;
   let running = false;
 
-  const LEVEL = { master: 0.9, room: 0.8, fx: 0.7 };
+  const LEVEL = { master: 0.9, room: 0.3, fx: 0.7 };
 
   /* ---------- The tune ---------- */
 
@@ -32,35 +30,54 @@
     return 440 * Math.pow(2, semis / 12);
   };
 
-  // Chords: bass note, then the three notes strummed on beats 2 and 3.
+  // Left hand: bass note on beat one, then the chord, softly, on two and three.
   const CH = {
-    Am: ["A2", ["A3", "C4", "E4"]],
-    Dm: ["D3", ["A3", "D4", "F4"]],
-    E7: ["E2", ["G#3", "B3", "D4"]],
-    F:  ["F2", ["A3", "C4", "F4"]],
-    C:  ["C3", ["G3", "C4", "E4"]],
-    G:  ["G2", ["G3", "B3", "D4"]]
+    Dm:  ["D2",  ["A3", "D4", "F4"]],
+    DmA: ["A2",  ["A3", "D4", "F4"]],
+    D7:  ["D2",  ["A3", "C4", "F#4"]],
+    Gm:  ["G2",  ["G3", "Bb3", "D4"]],
+    Eo:  ["E2",  ["G3", "Bb3", "D4"]],
+    A7:  ["A2",  ["G3", "C#4", "E4"]],
+    Eb:  ["Eb2", ["G3", "Bb3", "Eb4"]],
+    F:   ["F2",  ["A3", "C4", "F4"]],
+    C7:  ["C2",  ["G3", "Bb3", "E4"]],
+    Bb:  ["Bb2", ["F3", "Bb3", "D4"]]
   };
 
-  // 16 bars of 3/4: chord, then melody as [note, beats]. "-" is a rest.
-  // A long note is played as a mandolin tremolo (quick repeated plucks).
+  // 32 bars of 3/4: chord, then melody as [note, beats]. "-" is a rest.
   const BARS = [
-    ["Am", [["E4", 1], ["A4", 1], ["B4", 1]]],
-    ["Am", [["C5", 2], ["B4", 1]]],
-    ["Dm", [["A4", 1], ["D5", 1], ["C5", 1]]],
-    ["Am", [["A4", 3]]],
-    ["E7", [["G#4", 1], ["B4", 1], ["D5", 1]]],
-    ["E7", [["E5", 2], ["D5", 1]]],
-    ["Am", [["C5", 1], ["B4", 1], ["A4", 1]]],
-    ["E7", [["B4", 3]]],
-    ["Dm", [["F5", 2], ["E5", 1]]],
-    ["Dm", [["D5", 1], ["A4", 1], ["D5", 1]]],
-    ["Am", [["E5", 2], ["C5", 1]]],
-    ["Am", [["A4", 3]]],
-    ["F",  [["C5", 1], ["A4", 1], ["F4", 1]]],
-    ["E7", [["G#4", 2], ["B4", 1]]],
-    ["Am", [["A4", 3]]],
-    ["Am", [["-", 3]]]
+    ["Dm",  [["F5", 2], ["E5", 1]]],
+    ["Dm",  [["D5", 2], ["A4", 1]]],
+    ["Gm",  [["Bb4", 2], ["D5", 1]]],
+    ["Gm",  [["G4", 3]]],
+    ["Eo",  [["Bb4", 1], ["A4", 1], ["G4", 1]]],
+    ["A7",  [["C#5", 2], ["E5", 1]]],
+    ["Dm",  [["D5", 3]]],
+    ["Dm",  [["-", 2], ["A4", 1]]],
+    ["Dm",  [["F5", 2], ["G5", 1]]],
+    ["D7",  [["A5", 2], ["F#5", 1]]],
+    ["Gm",  [["G5", 2], ["D5", 1]]],
+    ["Gm",  [["Bb4", 3]]],
+    ["Eb",  [["G4", 1], ["Bb4", 1], ["Eb5", 1]]],
+    ["A7",  [["C#5", 2], ["A4", 1]]],
+    ["Dm",  [["D5", 3]]],
+    ["Dm",  [["-", 3]]],
+    ["F",   [["A4", 1], ["C5", 1], ["F5", 1]]],
+    ["F",   [["A5", 2], ["G5", 1]]],
+    ["C7",  [["E5", 2], ["G5", 1]]],
+    ["C7",  [["Bb4", 3]]],
+    ["Bb",  [["D5", 1], ["F5", 1], ["Bb5", 1]]],
+    ["Bb",  [["A5", 1], ["G5", 1], ["F5", 1]]],
+    ["Eo",  [["E5", 2], ["D5", 1]]],
+    ["A7",  [["C#5", 3]]],
+    ["Dm",  [["F5", 2], ["E5", 1]]],
+    ["Dm",  [["D5", 2], ["A4", 1]]],
+    ["Gm",  [["Bb4", 2], ["D5", 1]]],
+    ["Eb",  [["G4", 2], ["Eb5", 1]]],
+    ["DmA", [["D5", 2], ["F5", 1]]],
+    ["A7",  [["E5", 2], ["C#5", 1]]],
+    ["Dm",  [["D5", 3]]],
+    ["Dm",  [["-", 3]]]
   ];
 
   function ensure() {
@@ -73,25 +90,9 @@
     master.gain.value = LEVEL.master;
     master.connect(comp).connect(ctx.destination);
 
-    roomBus = ctx.createGain();
-    roomBus.gain.value = 0;
-    roomBus.connect(master);
     fxBus = ctx.createGain();
     fxBus.gain.value = LEVEL.fx;
     fxBus.connect(master);
-
-    // Short, dark echo so the plucks sound like they are in a wooden room.
-    echo = ctx.createDelay(1);
-    echo.delayTime.value = 0.23;
-    const fb = ctx.createGain();
-    fb.gain.value = 0.25;
-    const dark = ctx.createBiquadFilter();
-    dark.type = "lowpass";
-    dark.frequency.value = 1600;
-    echo.connect(dark).connect(fb).connect(echo);
-    const wet = ctx.createGain();
-    wet.gain.value = 0.35;
-    dark.connect(wet).connect(roomBus);
     return true;
   }
 
@@ -107,107 +108,206 @@
     return s;
   }
 
-  /* ---------- Instruments (all plucked) ---------- */
+  /* ---------- Piano ---------- */
 
-  // One pluck of a doubled string: bright at first, then soft, then gone.
-  function pluck(freq, t, opts) {
-    const { level, ring, bright, type, out } = opts;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + ring);
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.Q.value = 0.7;
-    lp.frequency.setValueAtTime(bright, t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(300, bright * 0.25), t + ring * 0.6);
-    lp.connect(g);
-    g.connect(out || roomBus);
-    g.connect(echo);
-    [-4, 4].forEach((cents) => {
-      const o = ctx.createOscillator();
-      o.type = type || "sawtooth";
-      o.frequency.value = freq;
-      o.detune.value = cents;
-      o.connect(lp);
-      o.start(t);
-      o.stop(t + ring + 0.05);
-    });
-  }
-
-  // Mandolin: short single plucks, or a tremolo for long notes.
-  function mandolin(freq, t, beats) {
-    const dur = beats * BEAT;
-    if (beats < 2) {
-      pluck(freq, t, { level: 0.05, ring: 0.9, bright: 3200 });
-      return;
-    }
-    // Tremolo: about 9 plucks a second, swelling a little then easing off.
-    const step = 0.11;
-    const count = Math.floor((dur - 0.15) / step);
-    for (let i = 0; i < count; i++) {
-      const x = i / count;
-      const swell = 0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, x * 1.4));
-      const jitter = (Math.random() - 0.5) * 0.012;
-      pluck(freq, t + i * step + jitter, {
-        level: 0.03 * swell * (i % 2 ? 0.8 : 1),
-        ring: 0.22,
-        bright: 2800
+  // One struck piano note as raw samples: a stack of slightly stretched
+  // overtones that die away at their own speeds (high ones first), each with a
+  // quick early fall and a long quiet tail, plus the soft thud of the hammer.
+  function pianoNote(freq, rate) {
+    const len = Math.round(rate * 4.5);
+    const d = new Float32Array(len);
+    const stretch = 0.0003 * Math.pow(freq / 220, 0.8);
+    const life = 2.6 * Math.pow(220 / freq, 0.45);
+    let sum = 0;
+    for (let n = 1; n <= 14; n++) {
+      const f = freq * n * Math.sqrt(1 + stretch * n * n);
+      if (f > Math.min(7000, rate * 0.45)) break;
+      const amp = Math.pow(n, -1.15) * Math.exp(-f / 1900) * (n === 7 ? 0.4 : 1);
+      sum += amp;
+      const tau = life / (1 + 0.35 * (n - 1));
+      // Two strings a hair apart, so the tone shimmers a little as it fades.
+      [[0.6, -0.00022], [0.4, 0.00022]].forEach(([share, off], k) => {
+        const w = 2 * Math.PI * f * (1 + off) / rate;
+        const c = 2 * Math.cos(w);
+        let y1 = Math.sin(n + k - w), y2 = Math.sin(n + k - 2 * w);
+        let fast = amp * share * 0.6, slow = amp * share * 0.4;
+        const kf = Math.exp(-1 / (tau * 0.22 * rate)), ks = Math.exp(-1 / (tau * rate));
+        for (let i = 0; i < len; i++) {
+          const y = c * y1 - y2;
+          y2 = y1; y1 = y;
+          d[i] += y * (fast + slow);
+          fast *= kf; slow *= ks;
+        }
       });
     }
-  }
-
-  function bass(freq, t) {
-    pluck(freq, t, { level: 0.07, ring: 1.5, bright: 900, type: "triangle" });
-  }
-
-  function strum(freqs, t, level) {
-    freqs.forEach((f, i) => pluck(f, t + i * 0.012, { level, ring: 0.45, bright: 1800, type: "triangle" }));
-  }
-
-  // Library clock: tick, tock, on every beat, barely there.
-  let tock = false;
-  function tick(t) {
-    const s = noiseBurst(18);
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = tock ? 2400 : 3000;
-    bp.Q.value = 6;
-    const g = ctx.createGain();
-    g.gain.value = 0.05;
-    s.connect(bp).connect(g).connect(roomBus);
-    s.start(t);
-    tock = !tock;
-  }
-
-  /* ---------- Scheduler ----------
-     Notes are booked a little ahead on the audio clock, so timing stays
-     steady even when the page is busy. */
-
-  let nextBeatTime = 0;
-  let beatIndex = 0;       // counts beats through the whole tune
-
-  function scheduleBeat(t, i) {
-    const bar = BARS[Math.floor(i / 3) % BARS.length];
-    const beatInBar = i % 3;
-    const [bassNote, chord] = CH[bar[0]];
-    tick(t);
-    if (beatInBar === 0) bass(N(bassNote), t);
-    else strum(chord.map(N), t, beatInBar === 1 ? 0.03 : 0.024);
-    // Melody notes that start on this beat
-    let pos = 0;
-    for (const [note, beats] of bar[1]) {
-      if (pos === beatInBar && note !== "-") mandolin(N(note), t, beats);
-      pos += beats;
+    const attack = Math.round(rate * 0.004), tail = Math.round(rate * 0.3);
+    let thud = 0;
+    for (let i = 0; i < len; i++) {
+      thud += 0.12 * ((Math.random() * 2 - 1) - thud);
+      d[i] = d[i] / sum + thud * 0.25 * Math.exp(-i / (rate * 0.012));
+      if (i < attack) d[i] *= i / attack;
+      if (i > len - tail) d[i] *= (len - i) / tail;
     }
+    return d;
   }
 
-  function scheduler() {
-    while (nextBeatTime < now() + 0.4) {
-      scheduleBeat(nextBeatTime, beatIndex);
-      nextBeatTime += BEAT;
-      beatIndex++;
+  // The sound of the room itself: a soft, dark two-second fade of noise.
+  function roomEcho(oc) {
+    const len = Math.round(oc.sampleRate * 2);
+    const b = oc.createBuffer(2, len, oc.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      let low = 0;
+      for (let i = 0; i < len; i++) {
+        const x = i / len;
+        low += (0.45 - 0.33 * x) * ((Math.random() * 2 - 1) - low);
+        d[i] = low * Math.exp(-5 * x) * Math.min(1, i / (oc.sampleRate * 0.012));
+      }
     }
+    return b;
+  }
+
+  /* ---------- Recording ----------
+     Adds every note of the piece into memory once, a bar at a time so the page
+     never waits, gives it the sound of the room, then folds the last ringing
+     notes back over the first bars so the loop has no seam. */
+
+  const LOOP = BARS.length * 3 * BEAT;
+  const TAIL = 4;
+  let recording = null;    // a promise for the finished loop
+
+  function offline() {
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    // A lower rate halves the memory and the piano has nothing up there to
+    // lose. Older Safari refuses it and gets the normal rate.
+    try { return new O(2, Math.ceil((LOOP + TAIL) * 24000), 24000); }
+    catch (e) { return new O(2, Math.ceil((LOOP + TAIL) * ctx.sampleRate), ctx.sampleRate); }
+  }
+
+  const breathe = () => new Promise((r) => setTimeout(r, 0));
+
+  async function record() {
+    const oc = offline();
+    const rate = oc.sampleRate;
+    const piano = oc.createBuffer(1, oc.length, rate);
+    const clock = oc.createBuffer(1, oc.length, rate);
+    const mix = piano.getChannelData(0);
+    const ticks = clock.getChannelData(0);
+
+    const notes = {};
+    for (const [chord, tune] of BARS) {
+      for (const name of [CH[chord][0], ...CH[chord][1], ...tune.map((n) => n[0])]) {
+        if (name === "-" || notes[name]) continue;
+        notes[name] = pianoNote(N(name), rate);
+        await breathe();
+      }
+    }
+
+    // level: how hard (softer is also darker). until: when the damper falls.
+    function strike(name, t, level, until) {
+      const d = notes[name];
+      const from = Math.round(t * rate);
+      const damp = Math.round((until - t) * rate);
+      const end = Math.min(d.length, damp + rate, mix.length - from);
+      const k = 1 - Math.exp(-2 * Math.PI * (1100 + level * 6000) / rate);
+      const fall = Math.exp(-1 / (0.12 * rate));
+      let low = 0, g = level;
+      for (let i = 0; i < end; i++) {
+        low += k * (d[i] - low);
+        if (i > damp) g *= fall;
+        mix[from + i] += low * g;
+      }
+    }
+
+    for (let b = 0; b < BARS.length; b++) {
+      const [chord, tune] = BARS[b];
+      const t0 = b * 3 * BEAT;
+      const barEnd = t0 + 3 * BEAT;
+      // Each eight-bar phrase swells toward its middle and settles again.
+      const swell = 0.82 + 0.18 * Math.sin(Math.PI * ((b % 8) + 0.5) / 8);
+      const late = () => Math.random() * 0.014;
+      const [low, hand] = CH[chord];
+      strike(low, t0 + late(), 0.34 * swell, barEnd);
+      for (const beat of [1, 2]) {
+        const t = t0 + beat * BEAT + late();
+        hand.forEach((name, i) => strike(name, t + i * 0.009, (beat === 1 ? 0.13 : 0.1) * swell, barEnd));
+      }
+      let pos = 0;
+      for (const [note, beats] of tune) {
+        const t = t0 + pos * BEAT;
+        if (note !== "-") strike(note, t + 0.012 + late(), 0.42 * swell, t + beats * BEAT + 0.1);
+        pos += beats;
+      }
+      // Library clock: tick, tock, on every beat, barely there.
+      for (let i = 0; i < 3; i++) {
+        const from = Math.round((t0 + i * BEAT) * rate);
+        const w = 2 * Math.PI * ((b * 3 + i) % 2 ? 2400 : 3000) / rate;
+        const n = Math.round(rate * 0.018);
+        for (let x = 0; x < n; x++) {
+          ticks[from + x] = 0.02 * Math.sin(w * x) * (0.6 + 0.4 * Math.random()) * Math.pow(1 - x / n, 3);
+        }
+      }
+      await breathe();
+    }
+
+    const play = (buffer) => {
+      const s = oc.createBufferSource();
+      s.buffer = buffer;
+      s.start(0);
+      return s;
+    };
+    const room = oc.createConvolver();
+    room.buffer = roomEcho(oc);
+    const wet = oc.createGain();
+    wet.gain.value = 0.55;
+    const dry = play(piano);
+    dry.connect(oc.destination);
+    dry.connect(room).connect(wet).connect(oc.destination);
+    play(clock).connect(oc.destination);
+
+    const full = await new Promise((done, fail) => {
+      oc.oncomplete = (e) => done(e.renderedBuffer);
+      const p = oc.startRendering();
+      if (p && p.catch) p.catch(fail);
+    });
+
+    const len = Math.round(LOOP * rate);
+    const loop = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const from = full.getChannelData(ch);
+      const to = loop.getChannelData(ch);
+      to.set(from.subarray(0, len));
+      for (let i = len; i < from.length; i++) to[i - len] += from[i];
+    }
+    return loop;
+  }
+
+  let playing = null;      // { source, gain } while the music is on
+
+  function playMusic() {
+    if (!recording) recording = record();
+    const mine = recording;
+    mine.then((loop) => {
+      if (!running || playing) return;
+      const source = ctx.createBufferSource();
+      source.buffer = loop;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, now());
+      gain.gain.setTargetAtTime(LEVEL.room, now(), 0.25);
+      source.connect(gain).connect(master);
+      source.start(now() + 0.05);
+      playing = { source, gain };
+    }).catch(() => { recording = null; });   // no music; the taps still work
+  }
+
+  function stopMusic(fade) {
+    if (!playing) return;
+    const { source, gain } = playing;
+    playing = null;
+    gain.gain.cancelScheduledValues(now());
+    gain.gain.setTargetAtTime(0, now(), fade / 3);
+    source.stop(now() + fade * 2);
   }
 
   /* ---------- Taps ---------- */
@@ -281,21 +381,13 @@
       unlock();
       if (running) return;
       running = true;
-      roomBus.gain.cancelScheduledValues(now());
-      roomBus.gain.setTargetAtTime(LEVEL.room, now(), 0.8);
-      nextBeatTime = now() + 0.6;
-      beatIndex = 0;
-      clearInterval(schedTimer);
-      schedTimer = setInterval(scheduler, 100);
-      scheduler();
+      playMusic();
     },
 
     stop(fadeSeconds) {
       if (!ctx || !running) return;
       running = false;
-      clearInterval(schedTimer);
-      roomBus.gain.cancelScheduledValues(now());
-      roomBus.gain.setTargetAtTime(0, now(), (fadeSeconds || 1.2) / 3);
+      stopMusic(fadeSeconds || 1.2);
     },
 
     setEnabled(on) {
@@ -337,9 +429,6 @@
   document.addEventListener("visibilitychange", () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend();
-    else if (running) {
-      ctx.resume();
-      nextBeatTime = Math.max(nextBeatTime, now() + 0.2);
-    }
+    else if (running) ctx.resume();
   });
 })();

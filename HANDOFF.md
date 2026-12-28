@@ -1,6 +1,6 @@
 # School Office handoff
 
-Last updated: 2026-12-19
+Last updated: 2026-12-28
 
 ## What this is
 
@@ -24,7 +24,7 @@ Core idea: make the school easy to reach without making Bryan directly reachable
 - 振替 (2026-12-19): Bryan's guidelines in two lines (次へ between), then a request: missed lesson (or 以前のレッスン), preference (土曜の午前 / 平日 / どちらでも), optional note. Saved as type "reschedule", in the digest; the family gets a "received" email. Bryan arranges it later.
 - 面談 (2026-12-19): 30-minute requested slots. Saturday 11:00 to 14:30 starts, Sunday 10:00 to 11:30 and 13:00 to 15:30 starts, 5th week included, at least 24 hours ahead, listed up to 26 weeks. A requested slot is hidden from other families. The family gets a "received" email; Bryan confirms by email later. Holidays and closures are not known to the office: Bryan declines those by email.
 - ご質問 (2026-12-19): お休みの日, 宿題, 持ち物, PINのこと, アプリの準備 (answers are PLACEHOLDERS in scenes.js until copied from the Booha World help page), and 先生に伝える: a private note to Bryan for anything else, including leaving the school or a complaint.
-- Sound (2026-12-19): js/sound.js makes everything with WebAudio, no files. Quiet D minor pad, room tone, library clock, occasional chimes; pen tap for choices, lower tap for 戻る, paper rustle when a form opens, stamp when Ambrose nods. Starts after the first tap; the corner button turns it off and is remembered (office_sound).
+- Sound (2026-12-28): js/sound.js makes everything with WebAudio, no files. Music is an original 32-bar piano waltz in D minor (96 s, then loops; not a copy of any film theme) with the library clock ticking on each beat. The whole piece is prepared in memory once, after the first tap, and then only played back, so a busy page can't make it stutter. It replaced a mandolin version whose fast repeated plucks sounded like stuttering. To change the tune, edit CH (chords) and BARS (melody); BEAT sets the speed and LEVEL.room the music volume. Wooden tap for choices, lower tap for 戻る, paper rustle when a form opens, desk bell when Ambrose nods. The corner button turns sound off and is remembered (office_sound2). Tested in Chrome only so far; check on an iPhone.
 - Portrait layout: choices in two columns.
 - Inbox confirmation (2026-12-21, needs the matching Wix backend): after registering, Ambrose says a confirmation email was sent and waits for 次へ. The email links to this page with `#confirm=<code>`; the page reads the code once, removes it from the address bar, and confirms only when the parent taps 確認する (mail scanners that open links can't confirm). 登録・ご意見 shows an unconfirmed address with 確認メールをもう一度送る. A backend that doesn't send `verified` is treated as confirmed, so this page is safe to publish first.
 - Browser storage keys use the prefix `office_` (shared GitHub Pages origin with Booha).
@@ -38,6 +38,7 @@ Core idea: make the school easy to reach without making Bryan directly reachable
 | `js/config.js` | All positions (room-image pixels), art paths, timings, home URL |
 | `js/scenes.js` | Every line and choice, Japanese and English |
 | `js/office.js` | Engine: camera, writing cycle, blinks, tea, shoo, typing, choices, leaving |
+| `js/sound.js` | Music, clock and button sounds, all made in the browser |
 | `assets/art/` | WebP art (about 1.1 MB total) |
 
 Unused and safe to delete: `assets/placeholder/`, `ambrose-writing-a.webp`, `ambrose-writing-b.webp`, `ambrose-blink.webp`.
