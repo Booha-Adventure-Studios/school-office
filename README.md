@@ -4,7 +4,14 @@
 
 A cinematic reception room for current families. The "for current students" button on the school homepage opens this page: a dark library office, a slow camera push toward the receptionist at his desk, then tap-only choices. He looks up when spoken to, goes back to his papers, and shoos the visitor out at the end.
 
-This version is front end only. Requests are not saved yet; the backend, security and emails come later.
+This repository is the front end. Requests go to the school's private backend on Wix, which checks the student's PIN, saves the request, and sends the emails. The backend code is not in this repository.
+
+## Privacy
+
+- A family can only act for a student whose PIN they enter. Ambrose never shows other students' records.
+- Saved on Wix: the contact email, and each request with the student's name, class, dates and message.
+- Bryan reads requests in the morning email, in urgent emails, and on a private page that only his account can open. He can mark them complete there. Families aren't told when he does.
+- PINs the family chose to remember stay in that browser. "Forget PINs here" removes them.
 
 ## Files
 
